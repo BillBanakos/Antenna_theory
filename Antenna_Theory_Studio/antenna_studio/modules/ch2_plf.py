@@ -5,8 +5,8 @@
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QLabel, QComboBox
-from PyQt5.QtCore import QTimer
+from PySide6.QtWidgets import QLabel, QComboBox
+from PySide6.QtCore import QTimer
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme

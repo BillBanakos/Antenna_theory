@@ -4,9 +4,9 @@ core/theme.py
 Σκούρο θέμα (dark) και βοηθητικά widgets για συνεπή εμφάνιση.
 """
 
-from PyQt5.QtGui import QPalette, QColor, QFont
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QGroupBox, QLabel, QFrame
+from PySide6.QtGui import QPalette, QColor, QFont
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QGroupBox, QLabel, QFrame
 
 # Παλέτα χρωμάτων (σταθερές για χρήση και στα matplotlib plots)
 BG = "#1b1d23"
@@ -119,9 +119,10 @@ def apply_mpl_style(fig, axes=None):
 
 
 def heading(text, size=15, color=ACCENT):
-    lbl = QLabel(text)
+    from . import i18n
+    lbl = QLabel(i18n.translate(text))
     f = QFont()
-    f.setPointSize(size)
+    f.setPointSize(max(6, int(round(size * i18n.FONT_SCALE))))
     f.setBold(True)
     lbl.setFont(f)
     lbl.setStyleSheet(f"color: {color};")
@@ -129,7 +130,8 @@ def heading(text, size=15, color=ACCENT):
 
 
 def body(text, color=TEXT_DIM, size=12, wrap=True):
-    lbl = QLabel(text)
+    from . import i18n
+    lbl = QLabel(i18n.translate(text))
     lbl.setWordWrap(wrap)
     lbl.setStyleSheet(f"color: {color}; font-size: {size}px;")
     lbl.setTextFormat(Qt.RichText)
@@ -147,3 +149,63 @@ def hline():
 def group(title):
     g = QGroupBox(title)
     return g
+
+
+def readout_label():
+    """Τυποποιημένο πλαίσιο ζωντανών αποτελεσμάτων (rich text)."""
+    lbl = QLabel()
+    lbl.setWordWrap(True)
+    lbl.setTextFormat(Qt.RichText)
+    lbl.setStyleSheet(
+        f"font-size:12px; color:{TEXT}; background:{BG_BASE}; border:1px solid {GRID};"
+        f"border-radius:6px; padding:8px; margin-top:6px;")
+    return lbl
+
+
+def style_polar(ax, title=None, rmax=None):
+    """Κοινή μορφοποίηση πολικού άξονα (θ από τον άξονα z, δεξιόστροφα)."""
+    ax.set_theta_zero_location("N")
+    ax.set_theta_direction(-1)
+    ax.set_facecolor(BG_BASE)
+    ax.tick_params(colors=TEXT_DIM, labelsize=8)
+    ax.grid(color=GRID)
+    if rmax is not None:
+        ax.set_ylim(0, rmax)
+    if title:
+        ax.set_title(title, color=TEXT, fontsize=10)
+
+
+def legend(ax, **kw):
+    kw.setdefault("fontsize", 8)
+    return ax.legend(facecolor=BG_PANEL, edgecolor=GRID, labelcolor=TEXT, **kw)
+
+
+def light_print_style(fig):
+    """Μετατρέπει προσωρινά ένα σκούρο figure σε φωτεινό για εκτύπωση/PDF."""
+    from matplotlib.text import Text
+    from matplotlib.lines import Line2D
+    dark2light = {BG_PANEL: "white", BG_BASE: "white", BG: "white"}
+    fig.patch.set_facecolor("white")
+    for ax in fig.get_axes():
+        ax.set_facecolor("white")
+        for sp in ax.spines.values():
+            sp.set_color("#555555")
+        ax.tick_params(colors="#222222")
+        for gl in ax.get_xgridlines() + ax.get_ygridlines():
+            gl.set_color("#cccccc")
+        leg = ax.get_legend()
+        if leg is not None:
+            leg.get_frame().set_facecolor("white")
+            leg.get_frame().set_edgecolor("#999999")
+    for t in fig.findobj(Text):
+        c = t.get_color()
+        if isinstance(c, str) and c.lower() in (TEXT, TEXT_DIM, "#e6e6e6", "w", "white"):
+            t.set_color("#111111")
+        bb = t.get_bbox_patch()
+        if bb is not None and isinstance(bb.get_facecolor(), tuple):
+            bb.set_facecolor("#f4f4f4")
+    for ln in fig.findobj(Line2D):
+        c = ln.get_color()
+        if isinstance(c, str) and c.lower() in (TEXT, "#e6e6e6", "w", "white"):
+            ln.set_color("#111111")
+    _ = dark2light

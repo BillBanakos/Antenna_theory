@@ -259,6 +259,48 @@ def dipole_input_resistance(L_over_lambda):
     return dipole_radiation_resistance(L_over_lambda) / s ** 2
 
 
+def dipole_reactance(L_over_lambda, a_over_lambda=1e-3):
+    """§4.5 Αντίδραση (induced EMF) ως προς το ρεύμα μεγίστου, Balanis (4-70):
+
+    Xm = η/4π [ 2Si(kl) + cos(kl)(2Si(kl) − Si(2kl))
+               − sin(kl)(2Ci(kl) − Ci(2kl) − Ci(2ka²/l)) ]
+    """
+    kl = 2 * np.pi * L_over_lambda
+    ka2l = 2 * (2 * np.pi) * a_over_lambda ** 2 / L_over_lambda
+    Si_kl, Ci_kl = sici(kl)
+    Si_2kl, Ci_2kl = sici(2 * kl)
+    _, Ci_a = sici(ka2l)
+    return ETA0 / (4 * np.pi) * (2 * Si_kl + np.cos(kl) * (2 * Si_kl - Si_2kl)
+                                 - np.sin(kl) * (2 * Ci_kl - Ci_2kl - Ci_a))
+
+
+def dipole_input_impedance(L_over_lambda, a_over_lambda=1e-3):
+    """Μιγαδική Zin (induced EMF) ως προς το ρεύμα εισόδου: (Rm + jXm)/sin²(kl/2)."""
+    s = np.sin(np.pi * L_over_lambda)
+    if abs(s) < 1e-6:
+        return complex(np.inf, np.inf)
+    Zm = complex(dipole_radiation_resistance(L_over_lambda),
+                 dipole_reactance(L_over_lambda, a_over_lambda))
+    return Zm / s ** 2
+
+
+def mutual_impedance_side_by_side(d_over_lambda, L_over_lambda=0.5):
+    """§8.6 Αμοιβαία εμπέδηση Z21 δύο παράλληλων διπόλων (side-by-side),
+    induced EMF, Balanis (8-71). Ως προς ρεύματα μεγίστου."""
+    k = 2 * np.pi
+    d = max(d_over_lambda, 1e-6)
+    l = L_over_lambda
+    u0 = k * d
+    u1 = k * (np.sqrt(d ** 2 + l ** 2) + l)
+    u2 = k * (np.sqrt(d ** 2 + l ** 2) - l)
+    Si0, Ci0 = sici(u0)
+    Si1, Ci1 = sici(u1)
+    Si2, Ci2 = sici(u2)
+    R = ETA0 / (4 * np.pi) * (2 * Ci0 - Ci1 - Ci2)
+    X = -ETA0 / (4 * np.pi) * (2 * Si0 - Si1 - Si2)
+    return complex(R, X)
+
+
 def vswr_from_R(Rin, Z0=50.0):
     """Συντονισμένο δίπολο: VSWR = max(Rin/Z0, Z0/Rin)."""
     return max(Rin / Z0, Z0 / Rin)
@@ -398,8 +440,10 @@ def dolph_tschebyscheff_coeffs(N, sll_db):
         amps = []
         for m in range(1, M + 1, 2):
             amps.append(cos_m[m] / 2.0)
-        half = np.array(amps[::-1])
-        full = np.concatenate([half[::-1], half])
+        half = np.array(amps[::-1])         # από άκρο προς κέντρο
+        # ΔΙΟΡΘΩΣΗ (v3): άκρο→κέντρο | κέντρο→άκρο  (πριν ήταν ανεστραμμένο,
+        # δίνοντας SLL ≈ −5 dB αντί για τον στόχο για άρτιο N)
+        full = np.concatenate([half, half[::-1]])
     full = np.abs(full)
     if full.max() > 0:
         full = full / full.min()  # κανονικοποίηση στα άκρα (=1)
@@ -469,19 +513,58 @@ def patch_design(fr_hz, eps_r, h_m):
     dL = delta_L(ereff, W, h_m)
     L = Leff - 2 * dL
     lam_g = lam0 / np.sqrt(ereff)
-    # Αγωγιμότητα σχισμής (προσέγγιση W >> λ0 ή W << λ0)
-    if W / lam0 < 0.35:
-        G1 = (1.0 / 90.0) * (W / lam0) ** 2
-    else:
-        G1 = (1.0 / 120.0) * (W / lam0)
-    Rin = 1.0 / (2.0 * G1)
+    # Αγωγιμότητα σχισμής: ΑΚΡΙΒΗΣ ολοκλήρωση (Balanis 14-18a) + αμοιβαία G12
+    # (14-18a/14-53). Οι οριακές προσεγγίσεις κρατιούνται για σύγκριση.
+    G1 = slot_conductance(W, lam0)
+    G12 = slot_mutual_conductance(W, L, lam0)
+    G1_approx = (1.0 / 90.0) * (W / lam0) ** 2 if W / lam0 < 0.35 else (1.0 / 120.0) * (W / lam0)
+    Rin = 1.0 / (2.0 * (G1 + G12))          # ρυθμός TM010 (+ για άρτιο συνδυασμό)
+    Rin_no_coupling = 1.0 / (2.0 * G1)
+    Rin_approx = 1.0 / (2.0 * G1_approx)
     # Χαρακτηριστική εμπέδηση γραμμής (W/h≥1)
     if W / h_m >= 1:
         Zc = 120 * np.pi / (np.sqrt(ereff) * (W / h_m + 1.393 + 0.667 * np.log(W / h_m + 1.444)))
     else:
         Zc = 60 / np.sqrt(ereff) * np.log(8 * h_m / W + W / (4 * h_m))
     return dict(lambda0=lam0, W=W, eps_reff=ereff, Leff=Leff, dL=dL, L=L,
-                lambda_g=lam_g, G1=G1, Rin=Rin, Zc=Zc)
+                lambda_g=lam_g, G1=G1, G12=G12, G1_approx=G1_approx, Rin=Rin,
+                Rin_no_coupling=Rin_no_coupling, Rin_approx=Rin_approx, Zc=Zc)
+
+
+def slot_conductance(W, lam0):
+    """§14.5 Ακριβής αγωγιμότητα σχισμής G1 = I1/(120π²),
+    I1 = ∫₀^π [sin(k0W/2·cosθ)/cosθ]² sin³θ dθ."""
+    from scipy.integrate import quad
+    k = 2 * np.pi / lam0
+
+    def f(t):
+        c = np.cos(t)
+        x = np.sin(k * W / 2 * c) / c if abs(c) > 1e-12 else k * W / 2
+        return x * x * np.sin(t) ** 3
+    return quad(f, 0, np.pi, limit=200)[0] / (120 * np.pi ** 2)
+
+
+def slot_mutual_conductance(W, L, lam0):
+    """§14.5 Αμοιβαία αγωγιμότητα σχισμών G12 (με J0(k0 L sinθ))."""
+    from scipy.integrate import quad
+    from scipy.special import j0
+    k = 2 * np.pi / lam0
+
+    def f(t):
+        c = np.cos(t)
+        x = np.sin(k * W / 2 * c) / c if abs(c) > 1e-12 else k * W / 2
+        return x * x * j0(k * L * np.sin(t)) * np.sin(t) ** 3
+    return quad(f, 0, np.pi, limit=200)[0] / (120 * np.pi ** 2)
+
+
+def patch_q_bandwidth(fr_hz, eps_r, h_m, W, L, tan_d=0.0, vswr=2.0):
+    """Εκτίμηση Q και εύρους ζώνης (Jackson–Alexopoulos, απλουστευμένα):
+    BW ≈ 3.77·(εr−1)/εr²·(W/L)·(h/λ0)  για VSWR<2 (λεπτό υπόστρωμα)."""
+    lam0 = C0 / fr_hz
+    bw = 3.77 * (eps_r - 1) / eps_r ** 2 * (W / L) * (h_m / lam0)
+    bw += tan_d * (vswr - 1) / np.sqrt(vswr)  # διηλεκτρικές απώλειες διευρύνουν
+    q = (vswr - 1) / (np.sqrt(vswr) * max(bw, EPS))
+    return bw, q
 
 
 def inset_feed_position(Rin0, R_target, L):

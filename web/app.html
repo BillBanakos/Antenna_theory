@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antenna Theory Studio — Web</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<style>
+  :root { --bg:#1b1d23; --panel:#23262e; --base:#15171c; --acc:#00d3a7; --acc2:#ffb454; --acc3:#ff5d8f;
+          --acc4:#5da9ff; --text:#e6e6e6; --dim:#9aa0aa; --grid:#3a3f4b; --good:#3ddc97; --bad:#ff5050; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:12px 18px; background:var(--panel); border-bottom:1px solid var(--grid); flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; color:var(--acc); }
+  header .sub { color:var(--dim); font-size:12px; }
+  header .sp { flex:1; }
+  button, select, input { font:inherit; color:var(--text); background:var(--base); border:1px solid var(--grid); border-radius:6px; padding:6px 10px; }
+  button.primary { background:var(--acc); color:#0c0e12; border:none; font-weight:600; cursor:pointer; }
+  button { cursor:pointer; }
+  nav { display:flex; gap:4px; padding:8px 18px 0; flex-wrap:wrap; background:var(--bg); }
+  nav button { border-radius:8px 8px 0 0; border-bottom:none; background:var(--panel); color:var(--dim); }
+  nav button.on { background:var(--acc); color:#0c0e12; font-weight:600; }
+  main { padding:14px 18px 30px; }
+  .page { display:none; }
+  .page.on { display:grid; grid-template-columns: 300px 1fr; gap:16px; }
+  @media (max-width: 860px) { .page.on { grid-template-columns: 1fr; } }
+  .ctrl { background:var(--panel); border:1px solid var(--grid); border-radius:10px; padding:12px; align-self:start; }
+  .ctrl label { display:block; margin:10px 0 2px; color:var(--dim); font-size:12px; }
+  .ctrl label b { color:var(--acc); float:right; font-weight:600; }
+  .ctrl input[type=range] { width:100%; accent-color: var(--acc); }
+  .ctrl select, .ctrl input[type=number], .ctrl input[type=text] { width:100%; }
+  .out { background:var(--base); border:1px solid var(--grid); border-radius:8px; padding:10px; margin-top:12px; font-size:13px; }
+  .plots { display:grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap:12px; }
+  .plot { background:var(--panel); border-radius:10px; min-height:360px; }
+  .note { color:var(--dim); font-size:12px; margin-top:10px; }
+  #loader { position:fixed; inset:0; background:rgba(15,17,21,.92); display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px; z-index:9; }
+  .spin { width:42px; height:42px; border:4px solid var(--grid); border-top-color:var(--acc); border-radius:50%; animation:s 1s linear infinite; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  .qbox { background:var(--panel); border:1px solid var(--grid); border-radius:10px; padding:16px; font-size:16px; }
+  .steps div { margin:8px 0; }
+  .ok { color:var(--good); font-weight:600; } .bad { color:var(--bad); font-weight:600; }
+  a { color:var(--acc4); }
+</style>
+</head>
+<body>
+<div id="loader"><div class="spin"></div><div id="loadmsg">Loading Python + NumPy + SciPy (Pyodide)…</div>
+  <div class="sub" style="color:#9aa0aa;font-size:12px" data-t="Η πρώτη φόρτωση κατεβάζει ~30 MB· μετά αποθηκεύεται στον browser.|The first load downloads ~30 MB; it is cached afterwards."></div></div>
+<header>
+  <h1>📡 Antenna Theory Studio</h1>
+  <span class="sub" data-t="Έκδοση browser — ίδιος κώδικας φυσικής με την εφαρμογή desktop|Browser edition — same physics code as the desktop app"></span>
+  <span class="sp"></span>
+  <select id="lang"><option value="el">Ελληνικά</option><option value="en">English</option></select>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <!-- ΔΙΠΟΛΟ / MoM -->
+  <section class="page" id="p-dipole">
+    <div class="ctrl">
+      <label><span data-t="Μήκος l/λ|Length l/λ"></span> <b id="v-L"></b></label>
+      <input type="range" id="L" min="0.1" max="2" step="0.005" value="0.5">
+      <label data-t="Ακτίνα a/λ|Radius a/λ"></label>
+      <select id="a"><option>0.0005</option><option selected>0.001</option><option>0.0025</option><option>0.005</option></select>
+      <label><span data-t="Τμήματα MoM|MoM segments"></span> <b id="v-n"></b></label>
+      <input type="range" id="n" min="6" max="60" step="2" value="30">
+      <div class="out" id="o-dipole"></div>
+      <div class="note" data-t="Galerkin MoM με ημιτονοειδείς βάσεις (όπως ο NEC). Σύγκριση με την ημιτονοειδή υπόθεση και το induced EMF.|Galerkin MoM with sinusoidal bases (as in NEC). Compared with the sinusoidal assumption and induced EMF."></div>
+    </div>
+    <div class="plots"><div class="plot" id="g-cur"></div><div class="plot" id="g-dpat"></div></div>
+  </section>
+  <!-- ARRAY -->
+  <section class="page" id="p-array">
+    <div class="ctrl">
+      <label><span data-t="Στοιχεία N|Elements N"></span> <b id="v-N"></b></label>
+      <input type="range" id="N" min="2" max="64" step="1" value="16">
+      <label><span data-t="Απόσταση d/λ|Spacing d/λ"></span> <b id="v-d"></b></label>
+      <input type="range" id="d" min="0.1" max="1.5" step="0.01" value="0.5">
+      <label><span data-t="Σάρωση από broadside (°)|Scan from broadside (°)"></span> <b id="v-scan"></b></label>
+      <input type="range" id="scan" min="-80" max="80" step="1" value="0">
+      <label data-t="Κατανομή|Taper"></label>
+      <select id="taper"><option value="uniform" data-t="Ομοιόμορφη|Uniform"></option><option value="binomial" data-t="Διωνυμική|Binomial"></option>
+        <option value="dolph">Dolph–Chebyshev</option><option value="taylor" selected>Taylor n̄=5</option></select>
+      <label><span>SLL (dB)</span> <b id="v-sll"></b></label>
+      <input type="range" id="sll" min="15" max="50" step="1" value="30">
+      <div class="out" id="o-array"></div>
+    </div>
+    <div class="plots"><div class="plot" id="g-af"></div><div class="plot" id="g-afp"></div><div class="plot" id="g-w"></div></div>
+  </section>
+  <!-- PATCH -->
+  <section class="page" id="p-patch">
+    <div class="ctrl">
+      <label><span data-t="Συχνότητα (GHz)|Frequency (GHz)"></span> <b id="v-pf"></b></label>
+      <input type="range" id="pf" min="0.5" max="30" step="0.05" value="2.45">
+      <label><span>εr</span> <b id="v-per"></b></label>
+      <input type="range" id="per" min="1" max="12" step="0.05" value="4.4">
+      <label><span>h (mm)</span> <b id="v-ph"></b></label>
+      <input type="range" id="ph" min="0.1" max="5" step="0.01" value="1.6">
+      <label><span data-t="Στόχος Rin (Ω)|Target Rin (Ω)"></span> <b id="v-pr"></b></label>
+      <input type="range" id="pr" min="20" max="200" step="1" value="50">
+      <div class="out" id="o-patch"></div>
+    </div>
+    <div class="plots"><div class="plot" id="g-pgeo"></div><div class="plot" id="g-pin"></div></div>
+  </section>
+  <!-- HORN -->
+  <section class="page" id="p-horn">
+    <div class="ctrl">
+      <label><span data-t="Στόχος κέρδους G₀ (dB)|Target gain G₀ (dB)"></span> <b id="v-hg"></b></label>
+      <input type="range" id="hg" min="12" max="30" step="0.1" value="22.6">
+      <label><span data-t="Συχνότητα (GHz)|Frequency (GHz)"></span> <b id="v-hf"></b></label>
+      <input type="range" id="hf" min="2" max="40" step="0.1" value="11">
+      <label data-t="Κυματοδηγός a × b (mm)|Waveguide a × b (mm)"></label>
+      <div style="display:flex;gap:6px"><input type="number" id="ha" value="22.86" step="0.01"><input type="number" id="hb" value="10.16" step="0.01"></div>
+      <div class="out" id="o-horn"></div>
+      <div class="note" data-t="Λύση της εξίσωσης χ (Balanis §13.4.3) για βέλτιστη πυραμιδική χοάνη, έλεγχος p_e = p_h.|Solves the χ equation (Balanis §13.4.3) for an optimum pyramidal horn and checks p_e = p_h."></div>
+    </div>
+    <div class="plots"><div class="plot" id="g-horn"></div></div>
+  </section>
+  <!-- MATCH -->
+  <section class="page" id="p-match">
+    <div class="ctrl">
+      <label>R_L (Ω)</label><input type="number" id="mR" value="25" step="1">
+      <label>X_L (Ω)</label><input type="number" id="mX" value="-40" step="1">
+      <label>Z₀ (Ω)</label><input type="number" id="mZ" value="50" step="1">
+      <label>f (MHz)</label><input type="number" id="mf" value="2400" step="10">
+      <label data-t="Λύση|Solution"></label><select id="msol"></select>
+      <div class="out" id="o-match"></div>
+    </div>
+    <div class="plots"><div class="plot" id="g-smith"></div></div>
+  </section>
+  <!-- PROBLEMS -->
+  <section class="page" id="p-prob">
+    <div class="ctrl">
+      <label data-t="Κεφάλαιο|Chapter"></label>
+      <select id="pch"><option value="all" data-t="Όλα|All"></option><option>2</option><option>4</option><option>5</option><option>6</option><option>9</option><option>14</option><option>15</option></select>
+      <p><button class="primary" id="pnew" data-t="🎲 Νέα άσκηση|🎲 New problem"></button></p>
+      <label data-t="Απάντηση|Answer"></label><input type="text" id="pans">
+      <p><button id="pchk" data-t="✔ Έλεγχος|✔ Check"></button> <button id="psol" data-t="💡 Λύση|💡 Solution"></button></p>
+      <div class="out" id="o-prob"></div>
+      <label data-t="Εξαγωγή σετ (πλήθος)|Export set (count)"></label><input type="number" id="pcount" value="10" min="1" max="200">
+      <p><button id="pxml">Moodle XML</button> <button id="pgift">GIFT</button></p>
+    </div>
+    <div><div class="qbox" id="pq"></div><div class="qbox steps" id="psteps" style="margin-top:12px"></div></div>
+  </section>
+</main>
+<script id="pysrc" type="application/json">__PY_SOURCES__</script>
+<script>
+let LANG = (localStorage.getItem("ats_lang") || (navigator.language.startsWith("el") ? "el" : "en"));
+const T = (s) => { const [el, en] = s.split("|"); return LANG === "en" ? (en ?? el) : el; };
+const TABS = [["dipole","Δίπολο (MoM)|Dipole (MoM)"],["array","Στοιχειοκεραίες|Arrays"],["patch","Patch"],
+              ["horn","Χοάνη|Horn"],["match","Smith & προσαρμογή|Smith & matching"],["prob","Ασκήσεις|Problems"]];
+const C = { acc:"#00d3a7", acc2:"#ffb454", acc3:"#ff5d8f", acc4:"#5da9ff", text:"#e6e6e6", dim:"#9aa0aa", grid:"#3a3f4b" };
+let py = null, current = "dipole", prob = null;
+
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = T(e.dataset.t));
+  const nav = document.getElementById("tabs"); nav.innerHTML = "";
+  TABS.forEach(([id, lab]) => { const b = document.createElement("button"); b.textContent = T(lab);
+    b.className = id === current ? "on" : ""; b.onclick = () => show(id); nav.appendChild(b); });
+  if (py) { py.globals.get("webapi").set_lang(LANG); refresh(); }
+}
+function show(id) { current = id; document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "p-" + id));
+  applyLang(); }
+function layout(title, extra={}) {
+  return Object.assign({ title:{text:title, font:{color:C.text, size:13}}, paper_bgcolor:"#23262e", plot_bgcolor:"#15171c",
+    font:{color:C.dim, size:11}, margin:{l:50,r:20,t:40,b:40}, legend:{orientation:"h", y:-0.18},
+    xaxis:{gridcolor:C.grid, zerolinecolor:C.grid}, yaxis:{gridcolor:C.grid, zerolinecolor:C.grid} }, extra);
+}
+function polar(title, rmax) { return layout(title, { polar:{ bgcolor:"#15171c", angularaxis:{rotation:90, direction:"clockwise", gridcolor:C.grid, color:C.dim},
+  radialaxis:{gridcolor:C.grid, color:C.dim, range:[0, rmax]} } }); }
+const cfg = { displaylogo:false, responsive:true };
+const val = id => parseFloat(document.getElementById(id).value);
+const setv = (id, txt) => { const e = document.getElementById("v-" + id); if (e) e.textContent = txt; };
+const cx = (z, u="Ω") => z === null ? "∞" : `${z[0].toFixed(1)} ${z[1] >= 0 ? "+" : "−"} j${Math.abs(z[1]).toFixed(1)} ${u}`;
+const call = (fn, ...a) => JSON.parse(py.globals.get("webapi")[fn](...a));
+
+function doDipole() {
+  const L = val("L"), a = parseFloat(document.getElementById("a").value), n = val("n");
+  setv("L", L.toFixed(3) + " λ"); setv("n", n);
+  const r = call("dipole", L, a, n);
+  Plotly.react("g-cur", [{x:r.I, y:r.z, name:"|I| MoM", line:{color:C.acc, width:3}},
+    {x:r.Is, y:r.z, name:T("ημιτονοειδής|sinusoidal"), line:{color:C.acc2, dash:"dash"}}],
+    layout(T("Κατανομή ρεύματος|Current distribution"), {xaxis:{title:"|I|", gridcolor:C.grid}, yaxis:{title:"z/λ", gridcolor:C.grid}}), cfg);
+  const th = r.th.concat(r.th.map(t => 360 - t).reverse());
+  Plotly.react("g-dpat", [{type:"scatterpolar", theta:th, r:r.S.concat([...r.S].reverse()), name:"MoM", line:{color:C.acc, width:3}},
+    {type:"scatterpolar", theta:th, r:r.Ft.concat([...r.Ft].reverse()), name:T("θεωρία|theory"), line:{color:C.acc2, dash:"dash"}}],
+    polar(T("Διάγραμμα |E| (E-επίπεδο)|E-plane |E| pattern"), 1.05), cfg);
+  document.getElementById("o-dipole").innerHTML = `<b>Zin (MoM):</b> ${cx(r.Zin)}<br><b>Zin (EMF):</b> ${cx(r.Zemf)}<br>
+    <b>D₀:</b> ${r.D.toFixed(2)} dBi<br><b>${T("Τμήματα|Segments")}:</b> ${r.seg}`;
+}
+function doArray() {
+  const N = val("N"), d = val("d"), s = val("scan"), sll = val("sll"), tp = document.getElementById("taper").value;
+  setv("N", N); setv("d", d.toFixed(2) + " λ"); setv("scan", s + "°"); setv("sll", "−" + sll + " dB");
+  const r = call("array", N, d, s, tp, sll);
+  Plotly.react("g-af", [{x:r.ang, y:r.db, line:{color:C.acc, width:2}, name:"|AF|"}],
+    layout(T("Παράγοντας διάταξης (dB)|Array factor (dB)"), {yaxis:{range:[-60, 2], gridcolor:C.grid}, xaxis:{title:T("γωνία από broadside (°)|angle from broadside (°)"), gridcolor:C.grid}, showlegend:false}), cfg);
+  const rr = r.db.map(v => Math.max(v, -40) + 40);
+  Plotly.react("g-afp", [{type:"scatterpolar", theta:r.ang.map(a => 90 - a), r:rr, fill:"toself", line:{color:C.acc}}],
+    Object.assign(polar(T("Πολικό (dB+40)|Polar (dB+40)"), 40), {showlegend:false}), cfg);
+  Plotly.react("g-w", [{type:"bar", y:r.w, marker:{color:C.acc}}], layout(T("Πλάτη διέγερσης|Excitation amplitudes"), {showlegend:false}), cfg);
+  const gl = d > r.dmax ? `<span class="bad">⚠ d > ${r.dmax.toFixed(3)}λ: grating lobes</span>` : `<span class="ok">✓ d ≤ ${r.dmax.toFixed(3)}λ</span>`;
+  document.getElementById("o-array").innerHTML = `<b>SLL:</b> ${r.sll === null ? "—" : r.sll.toFixed(2) + " dB"}<br>
+    <b>HPBW:</b> ${r.hpbw === null ? "—" : r.hpbw.toFixed(2) + "°"}<br><b>D₀:</b> ${r.D.toFixed(2)} dBi<br>${gl}`;
+}
+function doPatch() {
+  const f = val("pf"), er = val("per"), h = val("ph"), R = val("pr");
+  setv("pf", f.toFixed(2)); setv("per", er.toFixed(2)); setv("ph", h.toFixed(2)); setv("pr", R);
+  const r = call("patch", f, er, h, R);
+  const W = r.W * 1e3, L = r.L * 1e3, y0 = r.y0 * 1e3;
+  Plotly.react("g-pgeo", [{x:[-W/2, W/2, W/2, -W/2, -W/2], y:[0, 0, L, L, 0], fill:"toself", line:{color:C.acc2}, name:"patch"},
+    {x:[-1, 1, 1, -1, -1], y:[-L*0.3, -L*0.3, y0, y0, -L*0.3], fill:"toself", line:{color:C.acc}, name:"feed"}],
+    layout(T("Κάτοψη (mm)|Top view (mm)"), {xaxis:{scaleanchor:"y", gridcolor:C.grid}, showlegend:false}), cfg);
+  Plotly.react("g-pin", [{x:r.yy, y:r.Ry, line:{color:C.acc, width:3}, name:"Rin(y₀)"},
+    {x:[y0], y:[R], mode:"markers", marker:{color:C.acc3, size:11}, name:"y₀"}],
+    layout("Rin(y₀) = Rin(0)·cos²(πy₀/L)", {xaxis:{title:"y₀ (mm)", gridcolor:C.grid}, yaxis:{title:"Ω", gridcolor:C.grid}}), cfg);
+  document.getElementById("o-patch").innerHTML = `<b>W:</b> ${W.toFixed(2)} mm · <b>L:</b> ${L.toFixed(2)} mm<br>
+    <b>εreff:</b> ${r.eps_reff.toFixed(3)} · <b>ΔL:</b> ${(r.dL*1e3).toFixed(3)} mm<br>
+    <b>G₁, G₁₂:</b> ${(r.G1*1e3).toFixed(3)}, ${(r.G12*1e3).toFixed(3)} mS<br>
+    <b>Rin(0):</b> ${r.Rin.toFixed(1)} Ω · <b>y₀:</b> ${y0.toFixed(2)} mm`;
+}
+function doHorn() {
+  const G = val("hg"), f = val("hf"); setv("hg", G.toFixed(1)); setv("hf", f.toFixed(1));
+  let r;
+  try { r = call("horn", G, f, val("ha"), val("hb")); }
+  catch (e) { document.getElementById("o-horn").innerHTML = `<span class="bad">${T("Δεν υπάρχει λύση|No solution")}</span>`; return; }
+  const a1 = r.a1, b1 = r.b1, ph = r.ph, a = val("ha"), b = val("hb");
+  Plotly.react("g-horn", [
+    {x:[0, ph, ph, 0], y:[a/2, a1/2, -a1/2, -a/2], line:{color:C.acc}, name:T("H-τομή|H-plane cut")},
+    {x:[0, r.pe, r.pe, 0], y:[b/2 + a1, b1/2 + a1, -b1/2 + a1, -b/2 + a1], line:{color:C.acc2}, name:T("E-τομή (μετατοπισμένη)|E-plane cut (offset)")}],
+    layout(T("Πλευρικές όψεις (mm)|Side views (mm)"), {xaxis:{scaleanchor:"y", gridcolor:C.grid}}), cfg);
+  document.getElementById("o-horn").innerHTML = `<b>λ:</b> ${r.lam.toFixed(2)} mm · <b>χ:</b> ${r.chi.toFixed(4)}<br>
+    <b>a₁ × b₁:</b> ${a1.toFixed(1)} × ${b1.toFixed(1)} mm<br><b>ρ₁, ρ₂:</b> ${r.rho1.toFixed(1)}, ${r.rho2.toFixed(1)} mm<br>
+    <b>p_e = p_h:</b> ${r.pe.toFixed(1)} / ${r.ph.toFixed(1)} mm<br><b>D_p:</b> ${r.Dp_dB.toFixed(2)} dBi`;
+}
+let msols = [];
+function smithGrid() {
+  const tr = []; const t = [...Array(201).keys()].map(i => i / 200 * 2 * Math.PI);
+  tr.push({x:t.map(Math.cos), y:t.map(Math.sin), line:{color:C.dim, width:1}, hoverinfo:"skip"});
+  for (const r of [0.2, 0.5, 1, 2, 5]) { const c = r / (1 + r), R = 1 / (1 + r);
+    tr.push({x:t.map(a => c + R * Math.cos(a)), y:t.map(a => R * Math.sin(a)), line:{color:C.grid, width:1}, hoverinfo:"skip"}); }
+  for (const x of [0.2, 0.5, 1, 2, 5, -0.2, -0.5, -1, -2, -5]) { const xs = [], ys = [];
+    for (let k = -3; k <= 3; k += 0.02) { const rr = Math.pow(10, k), den = (rr + 1) ** 2 + x * x;
+      xs.push((rr * rr - 1 + x * x) / den); ys.push(2 * x / den); }
+    tr.push({x:xs, y:ys, line:{color:C.grid, width:1}, hoverinfo:"skip"}); }
+  return tr;
+}
+function doMatch(keep) {
+  const r = call("match", val("mR"), val("mX"), val("mZ"), val("mf"));
+  const sel = document.getElementById("msol"); const prev = sel.value;
+  msols = r.sols; sel.innerHTML = "";
+  msols.forEach((s, i) => { const o = document.createElement("option"); o.value = i;
+    o.textContent = s.kind === "L" ? `L (${s.topo}) #${i + 1}` : `stub ${s.stub} d=${s.d.toFixed(3)}λ`; sel.appendChild(o); });
+  if (keep && prev && prev < msols.length) sel.value = prev;
+  const s = msols[parseInt(sel.value || 0)];
+  const tr = smithGrid();
+  if (s) tr.push({x:s.gr, y:s.gi, line:{color:C.acc2, width:3}, name:"path"});
+  tr.push({x:[r.G[0]], y:[r.G[1]], mode:"markers", marker:{color:C.acc3, size:11}, name:"Z_L"});
+  tr.push({x:[0], y:[0], mode:"markers", marker:{color:C.acc, size:10}, name:"Z₀"});
+  Plotly.react("g-smith", tr, layout("Smith chart", {showlegend:false, xaxis:{visible:false, range:[-1.1, 1.1], scaleanchor:"y"},
+    yaxis:{visible:false, range:[-1.1, 1.1]}, height:520}), cfg);
+  let txt = `<b>|Γ_L|:</b> ${Math.hypot(...r.G).toFixed(3)} · <b>VSWR:</b> ${r.vswr.toFixed(2)}<br>`;
+  if (s && s.kind === "L") { const e = v => v[0] === "L" ? (v[1] * 1e9).toFixed(3) + " nH" : v[0] === "C" ? (v[1] * 1e12).toFixed(3) + " pF" : "—";
+    txt += `<b>${T("Σειριακό|Series")}:</b> X=${s.X.toFixed(2)} Ω → ${s.series[0]} ${e(s.series)}<br><b>${T("Παράλληλο|Shunt")}:</b> B=${(s.B*1e3).toFixed(3)} mS → ${s.shunt[0]} ${e(s.shunt)}`; }
+  else if (s) txt += `<b>d:</b> ${s.d.toFixed(4)} λ · <b>l (${s.stub}):</b> ${s.l.toFixed(4)} λ`;
+  document.getElementById("o-match").innerHTML = txt;
+}
+function tex(s) { return s.split("$").map((part, i) => { if (i % 2 === 0) return part.replace(/</g, "&lt;");
+  try { return katex.renderToString(part, {throwOnError:false}); } catch (e) { return part; } }).join(""); }
+function newProblem() {
+  prob = call("problem", document.getElementById("pch").value, py.globals.get("webapi").new_seed());
+  document.getElementById("pq").innerHTML = `<b>[${T("Κεφ.|Ch.")} ${prob.chapter}] ${prob.title}</b><br><br>${prob.text}
+    <div class="note">${T("Μονάδα|Unit")}: ${prob.unit || "—"} · ±${(prob.tol * 100).toFixed(1)}%</div>`;
+  document.getElementById("psteps").innerHTML = `<i style="color:${C.dim}">${T("Η λύση είναι κρυμμένη.|The solution is hidden.")}</i>`;
+  document.getElementById("o-prob").textContent = ""; document.getElementById("pans").value = "";
+}
+function checkProblem() { const v = parseFloat(document.getElementById("pans").value.replace(",", "."));
+  const ok = Math.abs(v - prob.answer) <= Math.abs(prob.answer) * prob.tol + 1e-12;
+  document.getElementById("o-prob").innerHTML = ok ? `<span class="ok">✓ ${T("Σωστό!|Correct!")}</span>` : `<span class="bad">✗ ${T("Όχι ακόμη|Not yet")}</span>`; }
+function showSolution() { document.getElementById("psteps").innerHTML = prob.steps.map(s => `<div>${tex(s)}</div>`).join("") +
+  `<div class="ok">${T("Απάντηση|Answer")}: ${prob.answer.toPrecision(4)} ${prob.unit}</div>`; }
+function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type:"text/plain"}));
+  a.download = name; a.click(); }
+
+function refresh() { ({dipole:doDipole, array:doArray, patch:doPatch, horn:doHorn, match:() => doMatch(true),
+  prob:() => { if (!prob) newProblem(); }})[current](); }
+let pending = null;
+function schedule(fn) { if (pending) cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { pending = null; fn(); }); }
+
+async function main() {
+  document.getElementById("lang").value = LANG;
+  document.getElementById("lang").onchange = e => { LANG = e.target.value; localStorage.setItem("ats_lang", LANG); applyLang(); };
+  show("dipole");
+  py = await loadPyodide();
+  document.getElementById("loadmsg").textContent = "Loading NumPy + SciPy…";
+  await py.loadPackage(["numpy", "scipy"]);
+  const src = JSON.parse(document.getElementById("pysrc").textContent);
+  for (const [path, code] of Object.entries(src)) {
+    const dir = path.split("/").slice(0, -1).join("/");
+    if (dir) py.FS.mkdirTree("/home/pyodide/" + dir);
+    py.FS.writeFile("/home/pyodide/" + path, code);
+  }
+  py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import webapi");
+  document.getElementById("loader").style.display = "none";
+  ["L", "a", "n"].forEach(i => document.getElementById(i).addEventListener("input", () => schedule(doDipole)));
+  ["N", "d", "scan", "taper", "sll"].forEach(i => document.getElementById(i).addEventListener("input", () => schedule(doArray)));
+  ["pf", "per", "ph", "pr"].forEach(i => document.getElementById(i).addEventListener("input", () => schedule(doPatch)));
+  ["hg", "hf", "ha", "hb"].forEach(i => document.getElementById(i).addEventListener("input", () => schedule(doHorn)));
+  ["mR", "mX", "mZ", "mf"].forEach(i => document.getElementById(i).addEventListener("input", () => schedule(() => doMatch(false))));
+  document.getElementById("msol").addEventListener("change", () => doMatch(true));
+  document.getElementById("pnew").onclick = newProblem;
+  document.getElementById("pchk").onclick = checkProblem;
+  document.getElementById("psol").onclick = showSolution;
+  document.getElementById("pans").addEventListener("keydown", e => { if (e.key === "Enter") checkProblem(); });
+  document.getElementById("pxml").onclick = () => download("problem_set.xml", py.globals.get("webapi").problem_set(document.getElementById("pch").value, Date.now() % 99999, val("pcount"), "xml"));
+  document.getElementById("pgift").onclick = () => download("problem_set.gift.txt", py.globals.get("webapi").problem_set(document.getElementById("pch").value, Date.now() % 99999, val("pcount"), "gift"));
+  applyLang();
+}
+main().catch(e => { document.getElementById("loadmsg").textContent = "Error: " + e; console.error(e); });
+</script>
+</body>
+</html>

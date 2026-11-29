@@ -5,7 +5,7 @@ beamsteering μέσω προοδευτικής φάσης β, broadside / end-fi
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QLabel, QComboBox, QSpinBox
+from PySide6.QtWidgets import QLabel, QComboBox, QSpinBox
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme
@@ -47,6 +47,14 @@ class Chapter6Array(ModulePage):
             "Πλευρικός λοβός ομοιόμορφης ≈ −13.5 dB.<br>"
             "End-fire δίνει ~2× κατευθυντικότητα από broadside (ίδιο N).<br>"
             "d=λ ⇒ grating lobes (broadside + end-fire ταυτόχρονα).")
+        self.add_export_button(self._export)
+
+    def _export(self):
+        N = self.N.value(); d = self.d_slider.value() / 100.0; beta = self._beta()
+        th = np.linspace(0, np.pi, 2000)
+        AF = F.array_factor_uniform(th, N, d, beta)
+        AF = AF / max(AF.max(), 1e-9)
+        return ["theta_deg", "AF_norm"], list(zip(np.degrees(th), AF))
 
     def build_canvas(self):
         self.canvas = MplCanvas(nrows=1, ncols=2,

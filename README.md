@@ -1,95 +1,68 @@
-# 📡 Antenna Theory Studio (with the help of Claude opus 4.8)
+# 📡 Antenna Theory Studio v3
 
-Διαδραστικό εκπαιδευτικό GUI (PyQt5 + matplotlib) που **οπτικοποιεί όλη τη θεωρία**
-του βοηθήματος *«Θεωρία Κεραιών — Πλήρες Βοήθημα»* (βασισμένο στο **Balanis**,
-Κεφ. 1, 2, 4, 6, 14). Κάθε έννοια γίνεται ζωντανό, παραμετρικό διάγραμμα — και
-ένας ειδικός **Οπτικοποιητής Εννοιών Πολλαπλής Επιλογής** υλοποιεί ως σχήματα τις
-«καθοριστικές διακρίσεις & παγίδες» κάθε κεφαλαίου.
+[![tests](https://github.com/BillBanakos/Antenna_theory/actions/workflows/tests.yml/badge.svg)](https://github.com/BillBanakos/Antenna_theory/actions/workflows/tests.yml)
+
+**EL** · Διαδραστικό εκπαιδευτικό εργαλείο για τη Θεωρία Κεραιών (δομή Balanis, Κεφ. 1–15):
+ζωντανά διαγράμματα, **πραγματικοί επιλυτές** (MoM, FDTD), σχεδιαστές, εργαστήρια με αυτόματο
+έλεγχο, γεννήτρια ασκήσεων με εξαγωγή σε Moodle/eClass — σε **Ελληνικά και Αγγλικά**.
+
+**EN** · Interactive teaching studio for antenna theory (Balanis structure, ch. 1–15): live plots,
+**real solvers** (MoM, FDTD), designers, auto-checked labs, a problem generator with Moodle/eClass
+export — in **Greek and English**.
+
+| Έκδοση / Edition | Φάκελος / Folder | Εκκίνηση / Start |
+|---|---|---|
+| Desktop (PySide6, 37 σελίδες) | [`Antenna_Theory_Studio/`](Antenna_Theory_Studio/) | `pip install -e Antenna_Theory_Studio` → `antenna-studio` |
+| Browser (Pyodide, χωρίς εγκατάσταση) | [`web/`](web/) | `python web/build.py` → `web/_build/index.html` · GitHub Pages |
 
 ---
 
-## 🚀 Εκκίνηση
+## Τι περιέχει / What's inside
 
-```bash
-# 1) Εγκατάσταση εξαρτήσεων
-pip install -r requirements.txt
+| Ενότητα / Area | Σελίδες / Pages |
+|---|---|
+| Κεφ. 1–2 · Θεμελιώδη | μηχανισμός ακτινοβολίας, διαγράμματα 3D, πεδιακές περιοχές, κατευθυντικότητα, πόλωση, PLF, Friis/ραντάρ |
+| Κεφ. 4 · Δίπολα | δίπολο & αντίσταση, **MoM (Galerkin PWS)**: πραγματικό ρεύμα, Zin = R + jX, συντονισμός vs πάχος, θεωρία ειδώλων |
+| Κεφ. 5 · Βρόχοι | μικρός/μεγάλος βρόχος, Rr, σπείρες, ferrite, ωμικές απώλειες & απόδοση |
+| Κεφ. 6–7 · Στοιχειοκεραίες | beamsteering, binomial/Dolph, **Taylor n̄ & Woodward–Lawson**, πολλαπλασιασμός διαγραμμάτων, επίπεδη M×N, **χώρος u–v**, **κβάντιση φάσης & βλάβες** |
+| Κεφ. 8–9 · Σύζευξη & προσαρμογή | **αμοιβαία σύζευξη & εμπέδηση σάρωσης**, **Smith chart** με L-δίκτυο / stub / λ/4 και εύρος ζώνης |
+| Κεφ. 10–11 | **Yagi–Uda (MoM)** με βελτιστοποιητή, **LPDA** (σχεδίαση Carrel + πλήρης ανάλυση με γραμμή τροφοδοσίας) |
+| Κεφ. 12–13 | **ανοίγματα** (ορθογώνιο/κυκλικό, ομοιόμορφο/taper), **πυραμιδική χοάνη** (ανάλυση + βέλτιστη σχεδίαση) |
+| Κεφ. 14–15 | patch (με ακριβή G₁ + G₁₂), κυκλικό patch, **παραβολικός ανακλαστήρας** (αποδόσεις, φωτισμός ακμής) |
+| Προσομοίωση | **FDTD 2D σε πραγματικό χρόνο** (στοιχειοκεραία, έδαφος, γωνιακός/παραβολικός ανακλαστήρας, χοάνη, σχισμή) |
+| Μετρήσεις | φόρτωση **Touchstone .s1p/.s2p** & διαγράμματος CSV, προσαρμογή συντονιστή (RLC + καθυστέρηση καλωδίου), σύγκριση με μοντέλο |
+| Διδασκαλία | **καθοδηγούμενα εργαστήρια** (6, με αυτόματο έλεγχο & υποδείξεις), **πρόβλεψη → αποκάλυψη**, **γεννήτρια ασκήσεων** (PDF / Moodle XML / GIFT), βήμα-βήμα LaTeX, quiz, οπτικοποιητής MCQ |
 
-# 2) Εκτέλεση (οποιοδήποτε από τα δύο)
-python run.py
-#   ή
-python -m antenna_studio.main
+**Για τάξη / For the classroom:** F5 λειτουργία παρουσίασης (projector), F6/F7 απόκρυψη πάνελ,
+Ctrl+P αναφορά εργαστηρίου PDF (παράμετροι + αποτελέσματα + γραφήματα), Ctrl+F αναζήτηση σελίδας.
+
+## Επαλήθευση / Verification
+
+Κάθε τύπος και επιλυτής ελέγχεται με **pytest** (116 έλεγχοι) ως προς τιμές αναφοράς
+Balanis / Pozar / NEC, π.χ.:
+
+- Δίπολο λ/2: Z = 73.1 + j42.5 Ω (EMF) · MoM a = 0.001λ: 85.8 + j45.7 Ω, συντονισμός 0.476λ (72 Ω), P_rad/P_in = 1.000
+- Z₂₁(0.5λ) = −12.5 − j29.9 Ω · Dolph N = 10, −26 dB: x₀ = 1.0851
+- Patch 10 GHz, εr = 2.2: R_in = 228 Ω (με G₁₂) · Βέλτιστη χοάνη (Παρ. 13.6): χ = 11.12, a₁ = 6.00λ, b₁ = 4.72λ
+- Ανακλαστήρας cos²: max ε_ap = 83% στο θ₀ = 66° · Taylor = `scipy.signal.windows.taylor` (ακρίβεια μηχανής)
+- Pozar 5.1 / 5.2 (L-δίκτυο, stub) · LPDA τ = 0.917: Zin ≈ 85 Ω, D ≈ 9 dBi σε 4:1 εύρος
+
+Το CI τρέχει σε Python 3.10–3.13, μαζί με headless έλεγχο **όλων** των σελίδων και στις δύο γλώσσες.
+
+## Δομή / Layout
+
+```
+Antenna_theory/
+├── Antenna_Theory_Studio/        # εφαρμογή desktop (πακέτο antenna_studio)
+│   ├── antenna_studio/core/      # φυσική χωρίς GUI: formulas, mom, arrays, aperture, wire_antennas,
+│   │                             # matching, fdtd, touchstone, problems, i18n
+│   ├── antenna_studio/modules/   # μία σελίδα ανά έννοια (37)
+│   ├── antenna_studio/examples/  # demo δεδομένα (συνθετικά)
+│   └── tests/                    # pytest
+├── web/                          # έκδοση browser (Pyodide) — ίδιος κώδικας core
+└── .github/workflows/            # tests + GitHub Pages
 ```
 
-> Απαιτείται γραφικό περιβάλλον (X server / Wayland / Windows / macOS) — το GUI
-> χρησιμοποιεί το backend **Qt5Agg** της matplotlib.
+Δείτε το [CHANGELOG](CHANGELOG.md) για τις αλλαγές της v3 (συμπεριλαμβανομένων δύο διορθώσεων τύπων).
 
----
-
-## 🧭 Περιεχόμενα (πλοήγηση ανά κεφάλαιο)
-
-| Κεφ. | Σελίδα | Τι δείχνει |
-|------|--------|------------|
-| **1** | Μηχανισμός & ρεύμα | Κινούμενη κατανομή ρεύματος `I(z')=I₀·sin[k(l/2−|z'|)]`, δεσμίδες φορτίου λ/2 |
-| **2** | Διάγραμμα ακτινοβολίας | 3D επιφάνεια + πολική τομή (απειροστό/λ-2/πεπερασμένο/cosⁿθ/sin³θ), HPBW·FNBW·D₀ |
-| **2** | Πεδιακές περιοχές | Αντιδραστική → Fresnel → Fraunhofer, όρια από D, λ, σφάλμα φάσης δ |
-| **2** | Κατευθυντικότητα | Ακριβής vs Kraus/Tai–Pereira (μολύβι) & McDonald/Pozar (παντοκατευθυντικό) |
-| **2** | Πόλωση (ζωντανή) | Έλλειψη πόλωσης + κινούμενο E + 3D έλικα· AR, τ, φορά, ταξινόμηση |
-| **2** | PLF | Ζωντανή ζεύξη Tx→Rx, `PLF=|ρ̂_w·ρ̂_a|²` σε dB |
-| **2** | Friis & Ραντάρ | `Pr/Pt` vs απόσταση, 1/R² (Friis) vs 1/R⁴ (ραντάρ/RCS) |
-| **4** | Δίπολο & αντίσταση | Πολικό διάγραμμα + Rr/Rin vs μήκος + VSWR σε Z₀ |
-| **4** | Θεωρία ειδώλων | AF στοιχείου+ειδώλου (PEC κατακόρυφο +1 / οριζόντιο −1), μηδενισμοί |
-| **6** | Ομοιόμορφη — Beamsteering | N στοιχεία, β χειροκίνητο/broadside/end-fire/Hansen–Woodyard, SLL, D₀ |
-| **6** | Σύνθεση | Ομοιόμορφη vs Διωνυμική vs Dolph–Tschebyscheff (στάθμη πλευρικών, πλάτη) |
-| **6** | Επίπεδη M×N | Διαχωρίσιμο `AF=AFₓ·AF_y`, σάρωση (θ₀,φ₀), grating lobes (d≥λ) |
-| **14** | Σχεδιαστής patch | Από fr/εr/h → W, L, εreff, ΔL, Rin· γεωμετρία + καμπύλη inset feed |
-| **14** | Κυκλικό patch | Ρυθμοί TM110/TM210, ενεργός ακτίνα, κάτοψη πεδίου Ez |
-| **MCQ** | Οπτικοποιητής εννοιών | Γκαλερί με τα κανονικά σχήματα & παγίδες όλων των κεφαλαίων |
-
----
-
-## 🗂️ Δομή έργου
-
-```
-antenna_studio/
-├── run.py                      # launcher
-├── requirements.txt
-├── README.md
-└── antenna_studio/
-    ├── main.py                 # κεντρικό παράθυρο + πλοήγηση
-    ├── core/
-    │   ├── formulas.py         # ΟΛΕΣ οι εξισώσεις (επαληθευμένες ως προς το PDF)
-    │   ├── theme.py            # σκούρο θέμα Qt + matplotlib
-    │   └── mpl_canvas.py       # MplCanvas + βάση ModulePage
-    └── modules/                # μία σελίδα ανά έννοια
-        ├── ch1_radiation.py
-        ├── ch2_pattern.py  ch2_regions.py  ch2_directivity.py
-        ├── ch2_polarization.py  ch2_plf.py  ch2_friis.py
-        ├── ch4_dipole.py  ch4_image.py
-        ├── ch6_array.py  ch6_synthesis.py  ch6_planar.py
-        ├── ch14_patch.py  ch14_circular.py
-        └── mcq.py              # οπτικοποιητής πολλαπλής επιλογής
-```
-
----
-
-## ✅ Επαλήθευση τύπων
-
-Όλες οι συναρτήσεις του `core/formulas.py` έχουν ελεγχθεί αριθμητικά ως προς τις
-λυμένες απαντήσεις του βοηθήματος, π.χ.:
-
-- Δίπολο: `Rin(λ/4)≈13.7 Ω`, `Rin(λ/2)=73 Ω`, `Rin(3λ/4)≈372 Ω`
-- `D₀(sin³θ)=16/3π=1.6977` (2.30 dB)
-- Dolph N=5, −30 dB: `x₀=1.587`, συντελεστές `[1, 2.41, 3.14, 2.41, 1]`, `f=1.144`
-- Patch 2 GHz, εr=10.2: `W≈3.17 cm`, `εreff≈9.38`, `L≈2.34 cm`
-- Κυκλικό TM210 (1.9 GHz): `a≈2.40 cm`, `aₑ≈2.43 cm`
-- Διωνυμικοί N=5: `[1, 4, 6, 4, 1]`
-
----
-
-## 💡 Σημειώσεις
-
-- Οι σελίδες φορτώνονται **lazy** (δημιουργούνται όταν τις επιλέξεις) για ταχύτητα.
-- Όπου υπάρχει εικονίδιο εργαλειοθήκης matplotlib, μπορείς να κάνεις zoom/pan/save.
-- Το θέμα είναι ενιαίο σκούρο (φιλικό για μελέτη/προβολή).
-
-*Καλή μελέτη! 🎓*
+*Vasileios Banakos · MIT License*

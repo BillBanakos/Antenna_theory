@@ -6,8 +6,8 @@ Animated: στάσιμο κύμα ρεύματος I(z') = I0 sin[k(l/2 - |z'|)]
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QComboBox, QLabel, QCheckBox
-from PyQt5.QtCore import QTimer
+from PySide6.QtWidgets import QComboBox, QLabel, QCheckBox
+from PySide6.QtCore import QTimer
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme

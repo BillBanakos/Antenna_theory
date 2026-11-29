@@ -5,7 +5,7 @@
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme
@@ -35,6 +35,14 @@ class Chapter4Dipole(ModulePage):
         self.add_theory(
             "Κλασικές τιμές R_in: λ/4≈13.7Ω · λ/2=73Ω · 3λ/4≈372Ω · λ→∞.<br>"
             "Συντονισμός λ/2: Z_in≈73+j42.5Ω (X μηδενίζεται στο ≈0.48λ).")
+        self.add_export_button(self._export)
+
+    def _export(self):
+        import numpy as np
+        Lv = np.linspace(0.05, 1.45, 200)
+        Rin = [F.dipole_input_resistance(l) for l in Lv]
+        Rr = [F.dipole_radiation_resistance(l) for l in Lv]
+        return ["L_over_lambda", "Rin_ohm", "Rr_ohm"], list(zip(Lv, Rin, Rr))
 
     def build_canvas(self):
         self.canvas = MplCanvas(nrows=1, ncols=2,

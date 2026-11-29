@@ -4,7 +4,7 @@
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QComboBox, QLabel, QCheckBox
+from PySide6.QtWidgets import QComboBox, QLabel, QCheckBox
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme

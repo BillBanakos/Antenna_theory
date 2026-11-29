@@ -7,7 +7,7 @@
 
 import numpy as np
 import matplotlib.patches as mpatches
-from PyQt5.QtWidgets import QLabel, QComboBox
+from PySide6.QtWidgets import QLabel, QComboBox
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar
 from ..core import theme
@@ -159,7 +159,7 @@ def c6_distributions(fig):
     N, d = 7, 0.5
     AFu = F.array_factor_uniform(th, N, d, 0.0)
     AFb = F.array_factor_uniform(th, N, d, 0.0, taper=F.binomial_coeffs(N))
-    coeffs, x0, R0 = F.dolph_tschebyscheff_coeffs(N, -30)
+    coeffs, x0, R0 = F.dolph_tschebyscheff_coeffs(N, 30)
     AFd = F.array_factor_uniform(th, N, d, 0.0, taper=coeffs)
     for AF, c, lab in [(AFu, theme.ACCENT, "Ομοιόμορφη −13.5 dB"),
                        (AFb, theme.ACCENT3, "Διωνυμική −∞"),
@@ -295,9 +295,9 @@ class MCQGallery(ModulePage):
         self.key = QLabel(); self.key.setWordWrap(True)
         self.key.setStyleSheet(f"font-size:11px; color:{theme.TEXT_DIM}; margin-top:10px;")
         self.key.setText(
-            "<b>Κλειδιά self-test (πλήθος ερωτήσεων):</b><br>"
-            "Κεφ.1: 12 · Κεφ.2: 35 · Κεφ.4: 46 · Κεφ.6: 60 · Κεφ.14: 60.<br>"
-            "Οι αναλυτικές αιτιολογήσεις βρίσκονται στο PDF (Μέρος 2).")
+            "<b>Πώς να το χρησιμοποιήσεις:</b><br>"
+            "Κάθε κάρτα υλοποιεί ένα κανονικό σχήμα/διάκριση. Διάβασε το σκίτσο, "
+            "σκέψου ποια ιδιότητα ελέγχει, και επιβεβαίωσε με τη σύντομη επεξήγηση.")
         form.addRow(self.key)
 
     def build_canvas(self):

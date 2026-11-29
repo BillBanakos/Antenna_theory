@@ -7,7 +7,7 @@ Rin(y0)=Rin(0)·cos²(πy0/L).
 
 import numpy as np
 import matplotlib.patches as mpatches
-from PyQt5.QtWidgets import QLabel, QComboBox
+from PySide6.QtWidgets import QLabel, QComboBox
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme
@@ -131,5 +131,8 @@ class Chapter14Patch(ModulePage):
             f"<b>W:</b> {W_cm:.3f} cm &nbsp; <b>L:</b> {L_cm:.3f} cm<br>"
             f"<b>εreff:</b> {d['eps_reff']:.2f} &nbsp; <b>ΔL:</b> {dL*100:.4f} cm<br>"
             f"<b>Leff:</b> {Leff*100:.3f} cm &nbsp; <b>λg:</b> {d['lambda_g']*100:.2f} cm<br>"
-            f"<b>G₁:</b> {d['G1']*1e3:.3f} mS &nbsp; <b>Rin(0):</b> {Rin0:.1f} Ω<br>"
+            f"<b>G₁:</b> {d['G1']*1e3:.3f} mS &nbsp; <b>G₁₂:</b> {d['G12']*1e3:.3f} mS<br>"
+            f"<b>Rin(0) = 1/2(G₁+G₁₂):</b> {Rin0:.1f} Ω<br>"
+            f"<span style='color:{theme.TEXT_DIM}'>χωρίς σύζευξη 1/2G₁: {d['Rin_no_coupling']:.1f} Ω · "
+            f"οριακή προσέγγιση: {d['Rin_approx']:.1f} Ω</span><br>"
             f"<b>Zc γραμμής:</b> {d['Zc']:.1f} Ω")

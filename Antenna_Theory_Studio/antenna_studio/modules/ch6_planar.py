@@ -5,7 +5,7 @@ grating lobes όταν d ≥ λ. 3D επιφάνεια |AF| + πλέγμα στ�
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QLabel, QSpinBox, QCheckBox
+from PySide6.QtWidgets import QLabel, QSpinBox, QCheckBox
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme

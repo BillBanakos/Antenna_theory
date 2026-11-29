@@ -5,7 +5,7 @@
 """
 
 import numpy as np
-from PyQt5.QtWidgets import QLabel, QSpinBox
+from PySide6.QtWidgets import QLabel, QSpinBox
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
 from ..core import theme
@@ -39,6 +39,17 @@ class Chapter6Synthesis(ModulePage):
         self.add_theory(
             "Dolph–Tschebyscheff: για δεδομένη στάθμη πλευρικών δίνει το <b>μικρότερο "
             "δυνατό HPBW</b>. Τάξη πολυωνύμου = N−1. Συντελεστές από T_{N−1}.")
+        self.add_export_button(self._export)
+
+    def _export(self):
+        N = self.N.value(); d = self.d_slider.value() / 100.0; sll = self.sll_slider.value()
+        th = np.linspace(0, np.pi, 2000)
+        u = F.array_factor_uniform(th, N, d, 0.0)
+        b = F.array_factor_uniform(th, N, d, 0.0, taper=F.binomial_coeffs(N))
+        dc, _x0, _R0 = F.dolph_tschebyscheff_coeffs(N, sll)
+        dd = F.array_factor_uniform(th, N, d, 0.0, taper=dc)
+        return (["theta_deg", "uniform", "binomial", "dolph"],
+                list(zip(np.degrees(th), u, b, dd)))
 
     def build_canvas(self):
         self.canvas = MplCanvas(nrows=2, ncols=1, figsize=(8.0, 6.2))
