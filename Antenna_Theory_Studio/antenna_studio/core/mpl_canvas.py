@@ -72,10 +72,20 @@ def labeled_slider(form, label, lo, hi, val, step=1, fmt="{}", suffix="",
     vlabel.setObjectName("ats_value")
     vlabel.setStyleSheet(f"color:{theme.ACCENT}; font-weight:600;")
 
+    # Συγχώνευση: η ετικέτα ενημερώνεται αμέσως, αλλά ο (ακριβός) υπολογισμός
+    # τρέχει μία φορά ανά κύκλο event loop με την ΤΕΛΕΥΤΑΙΑ τιμή — όσα ticks
+    # κι αν μαζευτούν όσο σύρεται ο slider.
+    from PySide6.QtCore import QTimer
+    timer = QTimer(s)
+    timer.setSingleShot(True)
+    timer.setInterval(0)
+    if on_change:
+        timer.timeout.connect(lambda: on_change(s.value()))
+
     def _upd(v):
         vlabel.setText(fmt.format(v * scale) + suffix)
         if on_change:
-            on_change(v)
+            timer.start()
 
     s.valueChanged.connect(_upd)
     row = QHBoxLayout()

@@ -118,7 +118,7 @@ class YagiUda(ModulePage):
                            (axh, UH, tr("H-επίπεδο (x–y)", "H-plane (x–y)"))):
             db = np.clip(10 * np.log10(np.maximum(U / Umax, 1e-6)), -40, 0) + 40
             ax.plot(th, db, color=theme.ACCENT, lw=2)
-            ax.fill(th, db, color=theme.ACCENT, alpha=0.18)
+            theme.fill(ax, th, db, color=theme.ACCENT, alpha=0.18)
             theme.style_polar(ax, ttl + " (dB+40)", 40)
         axe.set_theta_zero_location("E"); axe.set_theta_direction(1)
         axh.set_theta_zero_location("E"); axh.set_theta_direction(1)

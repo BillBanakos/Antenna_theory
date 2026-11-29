@@ -129,7 +129,7 @@ class Chapter2Pattern(ModulePage):
             rmax = 1.05
             label = "γραμμικό"
         axp.plot(th_full, data, color=theme.ACCENT, lw=2)
-        axp.fill(th_full, data, color=theme.ACCENT, alpha=0.22)
+        theme.fill(axp, th_full, data, color=theme.ACCENT, alpha=0.22)
         axp.set_theta_zero_location("N")
         axp.set_theta_direction(-1)
         axp.set_rlabel_position(135)

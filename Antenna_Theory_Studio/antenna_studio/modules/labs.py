@@ -172,7 +172,7 @@ def _lab_yagi():
         th = np.linspace(0, 2 * np.pi, 361)
         U = r.intensity(np.full_like(th, np.pi / 2), th)
         db = np.clip(10 * np.log10(np.maximum(U / U.max(), 1e-6)), -40, 0) + 40
-        ax.plot(th, db, color=theme.ACCENT, lw=2); ax.fill(th, db, color=theme.ACCENT, alpha=0.2)
+        ax.plot(th, db, color=theme.ACCENT, lw=2); theme.fill(ax, th, db, color=theme.ACCENT, alpha=0.2)
         theme.style_polar(ax, tr("H-επίπεδο (dB+40)", "H-plane (dB+40)"), 40)
         ax.set_theta_zero_location("E"); ax.set_theta_direction(1)
         return [(f"D₀ ≥ 8.5 dBi  ({m['D_dBi']:.2f})", m["D_dBi"] >= 8.5),

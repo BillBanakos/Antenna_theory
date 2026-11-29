@@ -108,7 +108,7 @@ class Chapter6PatternMult(ModulePage):
             th_full = np.concatenate([th, th + np.pi])
             dd = np.concatenate([data, data[::-1]])
             ax.plot(th_full, dd, color=col, lw=2)
-            ax.fill(th_full, dd, color=col, alpha=0.2)
+            theme.fill(ax, th_full, dd, color=col, alpha=0.2)
             ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
             ax.set_ylim(0, 1)
             ax.set_facecolor(theme.BG_BASE)

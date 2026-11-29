@@ -65,7 +65,7 @@ class Chapter4Dipole(ModulePage):
         th_full = np.concatenate([th, th + np.pi])
         U_full = np.concatenate([U, U[::-1]])
         axp.plot(th_full, U_full, color=theme.ACCENT, lw=2)
-        axp.fill(th_full, U_full, color=theme.ACCENT, alpha=0.2)
+        theme.fill(axp, th_full, U_full, color=theme.ACCENT, alpha=0.2)
         axp.set_theta_zero_location("N")
         axp.set_theta_direction(-1)
         axp.set_facecolor(theme.BG_BASE)

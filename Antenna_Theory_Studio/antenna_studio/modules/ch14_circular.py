@@ -117,7 +117,7 @@ class Chapter14Circular(ModulePage):
         th_full = np.concatenate([th, th + np.pi])
         data = np.concatenate([patt, patt[::-1]])
         ax2.plot(th_full, data, color=theme.ACCENT, lw=2)
-        ax2.fill(th_full, data, color=theme.ACCENT, alpha=0.2)
+        theme.fill(ax2, th_full, data, color=theme.ACCENT, alpha=0.2)
         ax2.set_theta_zero_location("N")
         ax2.set_theta_direction(-1)
         ax2.set_title("Σκαρίφημα διαγράμματος (E-plane)", color=theme.TEXT, fontsize=10)

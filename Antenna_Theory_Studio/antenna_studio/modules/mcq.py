@@ -23,7 +23,7 @@ def _polar(ax, th, r, color=theme.ACCENT, fill=True):
     data = np.concatenate([r, r[::-1]])
     ax.plot(th_full, data, color=color, lw=2)
     if fill:
-        ax.fill(th_full, data, color=color, alpha=0.2)
+        theme.fill(ax, th_full, data, color=color, alpha=0.2)
     ax.set_theta_zero_location("N")
     ax.set_theta_direction(-1)
     ax.tick_params(colors=theme.TEXT_DIM)

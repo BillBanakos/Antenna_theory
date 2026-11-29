@@ -57,7 +57,7 @@ class ReflectorAntenna(ModulePage):
         # τροφοδότης cosⁿ
         tt = np.linspace(-np.pi / 2, np.pi / 2, 200)
         rr = 0.18 * np.cos(tt) ** n
-        axg.fill(f - rr * np.cos(tt), rr * np.sin(tt), color=theme.ACCENT2, alpha=0.35)
+        theme.fill(axg, f - rr * np.cos(tt), rr * np.sin(tt), color=theme.ACCENT2, alpha=0.35)
         axg.scatter([f], [0], color=theme.ACCENT2, zorder=5)
         for yy in np.linspace(-0.45, 0.45, 9):
             xx = yy ** 2 / (4 * f)

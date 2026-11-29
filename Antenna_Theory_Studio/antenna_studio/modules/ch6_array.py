@@ -100,7 +100,7 @@ class Chapter6Array(ModulePage):
         th_full = np.concatenate([th, th + np.pi])
         data = np.concatenate([AFdb, AFdb[::-1]])
         axp.plot(th_full, data, color=theme.ACCENT, lw=2)
-        axp.fill(th_full, data, color=theme.ACCENT, alpha=0.2)
+        theme.fill(axp, th_full, data, color=theme.ACCENT, alpha=0.2)
         axp.set_theta_zero_location("N")
         axp.set_theta_direction(-1)
         axp.set_ylim(0, 40)

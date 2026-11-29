@@ -172,7 +172,7 @@ class PredictReveal(ModulePage):
             if self.answered:
                 col = theme.GOOD if i == self.correct else (theme.DANGER if i == chosen else theme.TEXT_DIM)
             ax.plot(full, r, color=col, lw=2.2)
-            ax.fill(full, r, color=col, alpha=0.15)
+            theme.fill(ax, full, r, color=col, alpha=0.15)
             theme.style_polar(ax, "ABCD"[i], 1.05)
             ax.set_yticklabels([])
         self.canvas.refresh()

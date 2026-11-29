@@ -67,7 +67,7 @@ class Chapter4Image(ModulePage):
         th_plot = np.concatenate([th, np.pi - th[::-1]])  # δεξιά+αριστερά
         data = np.concatenate([total, total[::-1]])
         axp.plot(th_plot, data, color=theme.ACCENT, lw=2)
-        axp.fill(th_plot, data, color=theme.ACCENT, alpha=0.2)
+        theme.fill(axp, th_plot, data, color=theme.ACCENT, alpha=0.2)
         axp.set_theta_zero_location("N")
         axp.set_theta_direction(-1)
         axp.set_thetamin(-90); axp.set_thetamax(90)
