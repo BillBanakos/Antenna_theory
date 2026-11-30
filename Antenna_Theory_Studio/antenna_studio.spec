@@ -1,39 +1,51 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller spec για standalone Windows/Linux/macOS εκτελέσιμο του
+PyInstaller spec για portable (single-file) εκτελέσιμο του
 Antenna Theory Studio v4 (PySide6).
 
-Χτίσιμο (προτείνεται μέσω .\build_exe.ps1 ή build_exe.bat για μικρό μέγεθος):
-    pyinstaller --noconfirm antenna_studio.spec
+Χτίσιμο:
+    .\build_exe.ps1    ή    pyinstaller --noconfirm --clean antenna_studio.spec
 
 Παράγει:
-    dist/AntennaTheoryStudio.exe  (με εικονίδιο + splash screen)
+    dist/AntennaTheoryStudio.exe  (με εικονίδιο + splash screen + όλα τα 40 modules)
 """
 import os
+import sys
 from PyInstaller.utils.hooks import collect_submodules
+
+ROOT = os.path.abspath(SPECPATH)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
 block_cipher = None
 
-ICON_PATH = os.path.join('antenna_studio', 'assets', 'app_icon.ico')
-SPLASH_PATH = os.path.join('antenna_studio', 'assets', 'splash.png')
+ICON_PATH = os.path.join(ROOT, 'antenna_studio', 'assets', 'app_icon.ico')
+SPLASH_PATH = os.path.join(ROOT, 'antenna_studio', 'assets', 'splash.png')
+
+mod_hidden = collect_submodules('antenna_studio.modules')
+core_hidden = collect_submodules('antenna_studio.core')
+assert len(mod_hidden) >= 40, f'Expected >=40 module hiddenimports, got {len(mod_hidden)}'
+assert len(core_hidden) >= 15, f'Expected >=15 core hiddenimports, got {len(core_hidden)}'
 
 a = Analysis(
-    ['run.py'],
-    pathex=[],
+    [os.path.join(ROOT, 'run.py')],
+    pathex=[ROOT],
     binaries=[],
     datas=[
-        ('antenna_studio/examples', 'antenna_studio/examples'),
-        ('antenna_studio/assets', 'antenna_studio/assets'),
+        (os.path.join(ROOT, 'antenna_studio', 'examples'), 'antenna_studio/examples'),
+        (os.path.join(ROOT, 'antenna_studio', 'assets'), 'antenna_studio/assets'),
     ],
     hiddenimports=(
-        collect_submodules('antenna_studio.modules')
-        + collect_submodules('antenna_studio.core')
+        mod_hidden
+        + core_hidden
         + [
             'scipy.special',
             'scipy.special._ufuncs',
             'scipy.integrate',
             'scipy.optimize',
             'scipy.signal',
+            'scipy.spatial',
+            'scipy.linalg',
             'matplotlib.backends.backend_qtagg',
             'matplotlib.backends.backend_pdf',
         ]
@@ -43,8 +55,8 @@ a = Analysis(
     excludes=[
         # Αποκλεισμός άσχετων βαριών βιβλιοθηκών για μικρό, γρήγορο .exe
         'tkinter', 'PyQt5', 'PyQt6', 'torch', 'torchaudio', 'torchvision',
-        'pyaedt', 'pyedb', 'pandas', 'sympy', 'IPython', 'jupyter', 'notebook',
-        'pytest', 'selenium', 'PIL.ImageQt',
+        'tensorflow', 'pyaedt', 'pyedb', 'pandas', 'sympy', 'IPython',
+        'jupyter', 'notebook', 'pytest', 'selenium', 'PIL.ImageQt',
         # Μη χρησιμοποιούμενα PySide6 sub-modules (~150 MB εξοικονόμηση!)
         'PySide6.QtWebEngine', 'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets',
         'PySide6.QtQuick', 'PySide6.QtQml', 'PySide6.QtMultimedia', 'PySide6.Qt3DCore',
