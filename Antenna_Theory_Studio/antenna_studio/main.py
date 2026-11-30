@@ -618,7 +618,9 @@ class MainWindow(QMainWindow):
             f"<b>Antenna Theory Studio {__version__}</b><br>"
             + tr("Διαδραστικό εκπαιδευτικό & σχεδιαστικό στούντιο θεωρίας κεραιών (Balanis Κεφ. 1–16).",
                  "Interactive teaching & design studio for antenna theory (Balanis Ch. 1–16).")
-            + "<br>Vasileios Banakos · MIT License"))
+            + "<br>© 2026 Vasileios Banakos · "
+            + tr("Άδεια Μη Εμπορικής Χρήσης (All Rights Reserved)",
+                 "Non-Commercial Source-Available License (All Rights Reserved)")))
 
 
 def main():

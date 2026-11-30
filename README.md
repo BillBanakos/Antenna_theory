@@ -64,4 +64,4 @@ Antenna_theory/
 
 Δείτε το [CHANGELOG](CHANGELOG.md) για όλες τις αλλαγές της v4.
 
-*Vasileios Banakos · MIT License*
+*© 2026 Vasileios Banakos · Non-Commercial Source-Available License (see [LICENSE](LICENSE) — free for personal & educational use; no commercial use or rebranding without permission).*
