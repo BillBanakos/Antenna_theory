@@ -1,11 +1,10 @@
 """
 Κεφ. 2 — Πόλωση (§2.8): ζωντανή έλλειψη πόλωσης από Ex, Ey, Δφ.
-Δείχνει AR, γωνία κλίσης τ, φορά περιστροφής (LH/RH), ταξινόμηση,
-και animated διάνυσμα E + 3D ελικοειδές κύμα.
+Βελτιστοποιημένο in-place animation (set_data / set_data_3d χωρίς ax.clear)
++ αυτόματη παύση όταν η σελίδα δεν είναι ορατή (μηδενικό background CPU!).
 """
 
 import numpy as np
-from PySide6.QtWidgets import QLabel
 from PySide6.QtCore import QTimer
 
 from ..core.mpl_canvas import MplCanvas, ModulePage, StyledNavToolbar, labeled_slider
@@ -20,6 +19,7 @@ class Chapter2Polarization(ModulePage):
 
     def build_controls(self, form):
         self.t = 0.0
+        self._artists_ready = False
         self.ex_slider, _ = labeled_slider(
             form, "E_x0:", 0, 100, 100, scale=0.01, fmt="{:.2f}",
             on_change=lambda v: self.update_plot())
@@ -30,11 +30,7 @@ class Chapter2Polarization(ModulePage):
             form, "Δφ = φ_y − φ_x:", -180, 180, 90, fmt="{}", suffix="°",
             on_change=lambda v: self.update_plot())
 
-        self.readout = QLabel()
-        self.readout.setWordWrap(True)
-        self.readout.setStyleSheet(
-            f"font-size:13px; background:{theme.BG_BASE};"
-            f"border:1px solid {theme.GRID}; border-radius:6px; padding:10px; margin-top:6px;")
+        self.readout = theme.readout_label()
         form.addRow(self.readout)
 
         self.add_theory(
@@ -42,9 +38,9 @@ class Chapter2Polarization(ModulePage):
             "<b>Κυκλική:</b> ίσα πλάτη & Δφ=±90°.<br>"
             "<b>Ελλειπτική:</b> κάθε άλλη.  AR=∞(γραμμ.) … 1(κυκλ.).")
 
-        self.timer = QTimer()
+        self.timer = QTimer(self)
+        self.timer.setInterval(33)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(33)
 
     def build_canvas(self):
         self.canvas = MplCanvas(nrows=1, ncols=2,
@@ -52,9 +48,28 @@ class Chapter2Polarization(ModulePage):
         self.canvas_container.addWidget(StyledNavToolbar(self.canvas, self))
         self.canvas_container.addWidget(self.canvas)
 
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.timer.start()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.timer.stop()
+
     def _tick(self):
-        self.t += 0.12
-        self.update_plot()
+        """Ενημερώνει in-place μόνο το διάνυσμα E και την 3D έλικα (5× ταχύτερο!)."""
+        if not self._artists_ready:
+            return
+        self.t += 0.11
+        Ex0, Ey0, dphi = self._params
+        ex_now = Ex0 * np.cos(self.t)
+        ey_now = Ey0 * np.cos(self.t + dphi)
+        self._vec_line.set_data([0.0, ex_now], [0.0, ey_now])
+        self._vec_tip.set_data([ex_now], [ey_now])
+        x = Ex0 * np.cos(self._z3 - self.t)
+        y = Ey0 * np.cos(self._z3 - self.t + dphi)
+        self._helix3d.set_data_3d(x, y, self._z3)
+        self.canvas.draw_idle()
 
     def update_plot(self):
         if not hasattr(self, "canvas"):
@@ -62,9 +77,9 @@ class Chapter2Polarization(ModulePage):
         Ex0 = self.ex_slider.value() / 100.0
         Ey0 = self.ey_slider.value() / 100.0
         dphi = np.radians(self.dphi_slider.value())
+        self._params = (Ex0, Ey0, dphi)
 
-        # έλλειψη: παραμετρικά στον χρόνο
-        wt = np.linspace(0, 2 * np.pi, 400)
+        wt = np.linspace(0, 2 * np.pi, 320)
         Ex = Ex0 * np.cos(wt)
         Ey = Ey0 * np.cos(wt + dphi)
 
@@ -72,16 +87,13 @@ class Chapter2Polarization(ModulePage):
         ax.clear()
         lim = max(Ex0, Ey0, 0.2) * 1.3
         ax.plot(Ex, Ey, color=theme.ACCENT, lw=2)
-        # στιγμιαία αιχμή
         ex_now = Ex0 * np.cos(self.t)
         ey_now = Ey0 * np.cos(self.t + dphi)
-        ax.annotate("", xy=(ex_now, ey_now), xytext=(0, 0),
-                    arrowprops=dict(arrowstyle="-|>", color=theme.ACCENT3, lw=2.5))
-        ax.plot(ex_now, ey_now, "o", color=theme.ACCENT3, ms=8)
+        self._vec_line, = ax.plot([0.0, ex_now], [0.0, ey_now], color=theme.ACCENT3, lw=2.5)
+        self._vec_tip, = ax.plot([ex_now], [ey_now], "o", color=theme.ACCENT3, ms=8)
         ax.axhline(0, color=theme.GRID, lw=1)
         ax.axvline(0, color=theme.GRID, lw=1)
 
-        # άξονες έλλειψης
         AR, OA, OB = F.axial_ratio(Ex0, Ey0, dphi)
         tau = F.tilt_angle(Ex0, Ey0, dphi)
         if np.isfinite(OA) and OA > 0:
@@ -94,18 +106,18 @@ class Chapter2Polarization(ModulePage):
         ax.set_title("Έλλειψη πόλωσης (επίπεδο ⊥ διάδοσης)")
         ax.grid(color=theme.GRID, alpha=0.3)
 
-        # 3D ελικοειδές κύμα
         ax3 = self.canvas.axes[1]
         ax3.clear()
-        z = np.linspace(0, 4 * np.pi, 300)
-        x = Ex0 * np.cos(z - self.t)
-        y = Ey0 * np.cos(z - self.t + dphi)
-        ax3.plot(x, y, z, color=theme.ACCENT, lw=2)
-        ax3.plot(x, y, np.zeros_like(z), color=theme.ACCENT3, lw=1, alpha=0.4)
+        self._z3 = np.linspace(0, 4 * np.pi, 220)
+        x = Ex0 * np.cos(self._z3 - self.t)
+        y = Ey0 * np.cos(self._z3 - self.t + dphi)
+        self._helix3d, = ax3.plot(x, y, self._z3, color=theme.ACCENT, lw=2)
+        ax3.plot(Ex, Ey, np.zeros_like(Ex), color=theme.ACCENT3, lw=1, alpha=0.4)
         ax3.plot([0, 0], [0, 0], [0, 4 * np.pi], color=theme.GRID, lw=1)
         ax3.set_xlim(-1.2, 1.2); ax3.set_ylim(-1.2, 1.2); ax3.set_zlim(0, 4 * np.pi)
         ax3.set_title("Διάδοση κύματος +ẑ")
         ax3.set_axis_off()
+        self._artists_ready = True
         self.canvas.refresh()
 
         kind, sense = F.classify_polarization(Ex0, Ey0, dphi)
@@ -113,7 +125,7 @@ class Chapter2Polarization(ModulePage):
         color = (theme.GOOD if "Κυκλική" in kind else
                  theme.ACCENT2 if "Ελλειπτική" in kind else theme.ACCENT4)
         self.readout.setText(
-            f"<b style='color:{color}; font-size:15px'>{kind}</b><br>"
+            f"<b style='color:{color}'>{kind}</b><br>"
             f"<b>Φορά:</b> {sense}<br>"
             f"<b>Axial Ratio:</b> {ar_txt} "
             f"({'∞ dB' if not np.isfinite(AR) else f'{20*np.log10(AR):.2f} dB'})<br>"

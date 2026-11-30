@@ -105,16 +105,22 @@ class LogPeriodic(ModulePage):
         axp.set_theta_zero_location("E"); axp.set_theta_direction(1)
         theme.legend(axp, loc="lower right")
 
+        if getattr(self, "_ax2", None) is not None:
+            try:
+                self._ax2.remove()
+            except Exception:
+                pass
+            self._ax2 = None
         if self._sweep_data is not None:
             fs, Z, G = self._sweep_data
             axs.plot(fs / 1e6, Z.real, color=theme.ACCENT, lw=2, label="R_in")
             axs.plot(fs / 1e6, Z.imag, color=theme.ACCENT4, lw=2, label="X_in")
             axs.set_ylabel("Ω")
-            ax2 = axs.twinx()
-            ax2.plot(fs / 1e6, G, "o-", color=theme.ACCENT2, lw=1.5, ms=3)
-            ax2.set_ylabel("D₀ (dBi)", color=theme.ACCENT2)
-            ax2.tick_params(colors=theme.ACCENT2, labelsize=8)
-            ax2.set_ylim(min(G) - 3, max(G) + 3)
+            self._ax2 = axs.twinx()
+            self._ax2.plot(fs / 1e6, G, "o-", color=theme.ACCENT2, lw=1.5, ms=3)
+            self._ax2.set_ylabel("D₀ (dBi)", color=theme.ACCENT2)
+            self._ax2.tick_params(colors=theme.ACCENT2, labelsize=8)
+            self._ax2.set_ylim(min(G) - 3, max(G) + 3)
             theme.legend(axs, loc="upper left")
             axs.set_xscale("log")
         else:

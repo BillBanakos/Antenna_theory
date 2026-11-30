@@ -1,14 +1,15 @@
 """
-Κεφ. 10 — Yagi–Uda με πλήρη ανάλυση MoM (αμοιβαίες συζεύξεις, ρεύματα
-παρασιτικών, κέρδος, F/B, Zin) και απλό βελτιστοποιητή κέρδους.
+Κεφ. 10 — Yagi–Uda με πλήρη ανάλυση MoM, ασύγχρονο πολυκριτηριακό βελτιστοποιητή
+(QThread χωρίς πάγωμα UI, με κουμπί ακύρωσης) και εξαγωγή NEC2 (.nec).
 """
 
 import numpy as np
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from ..core.mpl_canvas import (MplCanvas, ModulePage, StyledNavToolbar, fslider, ispin, combo,
                                button, Debounce)
-from ..core import theme, mom
+from ..core import theme, mom, cad_export as CAD
 from ..core.i18n import tr
 
 PRESETS = {
@@ -18,15 +19,69 @@ PRESETS = {
 }
 
 
+class _YagiOptWorker(QThread):
+    """Ασύγχρονος βελτιστοποιητής Yagi (Nelder–Mead) σε ξεχωριστό νήμα."""
+    progress = Signal(int, float, float, float)   # eval, gain_dBi, fb_dB, vswr
+    finished_opt = Signal(object)                # βέλτιστο διάνυσμα x
+
+    def __init__(self, nd, x0, goal_mode=0):
+        super().__init__()
+        self.nd = nd
+        self.x0 = np.array(x0, dtype=float)
+        self.goal_mode = goal_mode
+        self._cancel = False
+
+    def cancel(self):
+        self._cancel = True
+
+    def run(self):
+        from scipy.optimize import minimize
+        lo = np.array([0.42, 0.42, 0.36, 0.08, 0.08])
+        hi = np.array([0.58, 0.53, 0.49, 0.45, 0.45])
+        state = {"n": 0, "best_x": self.x0.copy(), "best_c": 1e9}
+
+        def cost(x):
+            if self._cancel:
+                return 1e6
+            x = np.clip(x, lo, hi)
+            wires = mom.yagi_geometry(self.nd, x[0], x[1], x[2], x[3], x[4])
+            r = mom.solve_wires(wires, 0.0025, 14)
+            m = mom.yagi_metrics(r, n=29)
+            g = abs((r.Zin - 50.0) / (r.Zin + 50.0))
+            vswr = (1 + g) / max(1 - g, 1e-4)
+            # 0: Μέγιστο κέρδος, 1: Ισορροπημένο (Gain+F/B), 2: Gain + 50Ω match
+            if self.goal_mode == 0:
+                c = -(m["D_dBi"] + 0.06 * min(m["FB_dB"], 20))
+            elif self.goal_mode == 1:
+                c = -(m["D_dBi"] + 0.25 * min(m["FB_dB"], 28))
+            else:
+                c = -(m["D_dBi"] + 0.12 * min(m["FB_dB"], 22) - 0.8 * max(vswr - 1.5, 0.0))
+            state["n"] += 1
+            if c < state["best_c"]:
+                state["best_c"] = c
+                state["best_x"] = x.copy()
+            self.progress.emit(state["n"], float(m["D_dBi"]), float(m["FB_dB"]), float(vswr))
+            return c
+
+        try:
+            minimize(cost, self.x0, method="Nelder-Mead", options=dict(maxfev=75, xatol=2e-3, fatol=0.02))
+        except Exception:
+            pass
+        self.finished_opt.emit(state["best_x"])
+
+
 class YagiUda(ModulePage):
-    TITLE = ("Κεφ. 10 · Yagi–Uda — ανάλυση MoM", "Ch. 10 · Yagi–Uda — MoM analysis")
+    TITLE = ("Κεφ. 10 · Yagi–Uda — ανάλυση MoM & βελτιστοποιητής",
+             "Ch. 10 · Yagi–Uda — MoM analysis & optimizer")
     SUBTITLE = ("Ανακλαστήρας (μακρύτερος, επαγωγικός) πίσω, κατευθυντήρες (κοντύτεροι, χωρητικοί) μπροστά: "
                 "η φάση των επαγόμενων ρευμάτων δημιουργεί end-fire δέσμη.",
                 "Reflector (longer, inductive) behind, directors (shorter, capacitive) in front: "
                 "the phase of the induced currents forms an end-fire beam.")
 
     def build_controls(self, form):
-        self.deb = Debounce(self.update_plot, 150)
+        self._worker = None
+        self._last_res = None
+        self.deb = Debounce(self.update_plot, 110)
         self.preset = combo(form, tr("Προεπιλογή:", "Preset:"),
                             [tr("3 στοιχεία", "3 elements"), tr("6 στοιχεία", "6 elements"),
                              tr("12 στοιχεία", "12 elements")], self._apply_preset)
@@ -36,22 +91,26 @@ class YagiUda(ModulePage):
         self.Lk = fslider(form, tr("Μήκος κατευθυντήρων:", "Director length:"), 0.35, 0.50, 0.442, 3, " λ", self.deb, 150)
         self.sr = fslider(form, tr("Απόσταση ανακλαστήρα:", "Reflector spacing:"), 0.05, 0.50, 0.20, 3, " λ", self.deb, 90)
         self.sd = fslider(form, tr("Απόσταση κατευθυντήρων:", "Director spacing:"), 0.05, 0.50, 0.20, 3, " λ", self.deb, 90)
-        button(form, tr("⚙ Βελτιστοποίηση κέρδους (Nelder–Mead)", "⚙ Optimize gain (Nelder–Mead)"), self._optimize)
+        self.goal = combo(form, tr("Στόχος βελτιστοπ.:", "Optimization goal:"),
+                          [tr("Μέγιστο κέρδος (Gain)", "Max Gain"),
+                           tr("Ισορροπία Gain + F/B", "Balanced Gain + F/B"),
+                           tr("Gain + 50 Ω προσαρμογή", "Gain + 50 Ω match")])
+        self.opt_btn = button(form, tr("⚙ Βελτιστοποίηση (ασύγχρονη)", "⚙ Optimize (async)"), self._optimize)
+        button(form, tr("⤓ Εξαγωγή NEC2 (.nec)", "⤓ Export NEC2 (.nec)"), self._export_nec, secondary=True)
         self.readout = theme.readout_label()
         form.addRow(self.readout)
         self.add_theory(tr(
             "• Κάθε κατευθυντήρας προσθέτει ~1 dB αρχικά, με φθίνουσα απόδοση.<br>"
             "• Η Zin του οδηγούμενου πέφτει πολύ (~20 Ω) — συχνά χρησιμοποιείται αναδιπλωμένο δίπολο (×4).<br>"
-            "• Κέρδος vs F/B vs Zin: τρία αντικρουόμενα κριτήρια.",
+            "• Κέρδος vs F/B vs Zin: τρία αντικρουόμενα κριτήρια (δοκίμασε τους 3 στόχους!).",
             "• Each director adds ~1 dB at first, with diminishing returns.<br>"
             "• The driven element's Zin drops a lot (~20 Ω) — a folded dipole (×4) is often used.<br>"
-            "• Gain vs F/B vs Zin: three competing goals."))
+            "• Gain vs F/B vs Zin: three competing goals (try all 3 objectives!)."))
 
     def _apply_preset(self):
         key = ["3", "6", "12"][self.preset.currentIndex()]
         nd, Lr, Ld, Lk, sr, sd = PRESETS[key]
-        for w in (self.nd,):
-            w.blockSignals(True); w.setValue(nd); w.blockSignals(False)
+        self.nd.blockSignals(True); self.nd.setValue(nd); self.nd.blockSignals(False)
         for s, v in ((self.Lr, Lr), (self.Ld, Ld), (self.Lk, Lk), (self.sr, sr), (self.sd, sd)):
             s.slider.blockSignals(True); s.setValue(v); s.slider.blockSignals(False)
             s.slider.valueChanged.emit(s.slider.value())
@@ -68,37 +127,62 @@ class YagiUda(ModulePage):
         return mom.yagi_geometry(self.nd.value(), Lr, Ld, Lk, sr, sd)
 
     def _optimize(self):
-        from scipy.optimize import minimize
-        x0 = np.array([self.Lr.value(), self.Ld.value(), self.Lk.value(), self.sr.value(), self.sd.value()])
-        lo = np.array([0.42, 0.42, 0.36, 0.08, 0.08]); hi = np.array([0.58, 0.53, 0.49, 0.45, 0.45])
+        if self._worker is not None and self._worker.isRunning():
+            self._worker.cancel()
+            self.opt_btn.setText(tr("⚙ Βελτιστοποίηση (ασύγχρονη)", "⚙ Optimize (async)"))
+            return
+        x0 = [self.Lr.value(), self.Ld.value(), self.Lk.value(), self.sr.value(), self.sd.value()]
+        self._worker = _YagiOptWorker(self.nd.value(), x0, self.goal.currentIndex())
+        self._worker.progress.connect(self._on_opt_progress)
+        self._worker.finished_opt.connect(self._on_opt_done)
+        self.opt_btn.setText(tr("⏹ Ακύρωση βελτιστοποίησης", "⏹ Cancel optimization"))
+        self.readout.setText(tr("Βελτιστοποίηση σε εξέλιξη…", "Optimizing in background…"))
+        self._worker.start()
 
-        def cost(x):
-            x = np.clip(x, lo, hi)
-            r = mom.solve_wires(self._geometry(x), 0.0025, 14)
-            m = mom.yagi_metrics(r, n=31)
-            QApplication.processEvents()
-            return -(m["D_dBi"] + 0.1 * min(m["FB_dB"], 20))
-        self.readout.setText(tr("Βελτιστοποίηση…", "Optimizing…"))
-        QApplication.processEvents()
-        res = minimize(cost, x0, method="Nelder-Mead", options=dict(maxfev=60, xatol=2e-3, fatol=0.02))
-        x = np.clip(res.x, lo, hi)
+    def _on_opt_progress(self, n, gain, fb, vswr):
+        self.readout.setText(
+            f"<b>{tr('Αξιολόγηση', 'Eval')} #{n}</b><br>"
+            f"D₀ = {gain:.2f} dBi · F/B = {fb:.1f} dB · VSWR = {vswr:.2f}")
+
+    def _on_opt_done(self, x):
+        self.opt_btn.setText(tr("⚙ Βελτιστοποίηση (ασύγχρονη)", "⚙ Optimize (async)"))
         for s, v in zip((self.Lr, self.Ld, self.Lk, self.sr, self.sd), x):
-            s.setValue(float(v))
+            s.slider.blockSignals(True); s.setValue(float(v)); s.slider.blockSignals(False)
+            s.slider.valueChanged.emit(s.slider.value())
         self.update_plot()
+
+    def _export_nec(self):
+        if self._last_res is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, tr("Αποθήκευση NEC2", "Save NEC2"),
+                                              "yagi.nec", "NEC2 (*.nec)")
+        if path:
+            segs = self._last_res.to_nec_segments(lam_m=1.0)
+            CAD.export_nec_wires(path, segs, radius_m=self._last_res.radius, freq_mhz=299.7925,
+                                 feed_tag=self._last_res.feed_wire + 1,
+                                 comment="Yagi-Uda (normalized lambda=1m at 299.79 MHz)")
+            QMessageBox.information(self, "OK", tr("Εξήχθη αρχείο NEC2 (.nec).", "Exported NEC2 (.nec) file."))
+
+    def closeEvent(self, e):
+        if self._worker is not None and self._worker.isRunning():
+            self._worker.cancel()
+            self._worker.wait(500)
+        super().closeEvent(e)
 
     def update_plot(self):
         if not hasattr(self, "canvas"):
             return
         wires = self._geometry()
         r = mom.solve_wires(wires, 0.0025, 20)
-        m = mom.yagi_metrics(r, n=61)
+        self._last_res = r
+        m = mom.yagi_metrics(r, n=49)
         axg, axe, axh = self.canvas.axes
         axg.clear(); axe.clear(); axh.clear()
         Imax = max(np.abs(I).max() for I in r.I)
-        for w, I in zip(wires, r.I):
+        for w, z, I in zip(wires, r.z, r.I):
             c = theme.ACCENT3 if w["role"] == "R" else theme.ACCENT2 if w["role"] == "D" else theme.ACCENT
             axg.plot([w["x"], w["x"]], [-w["L"] / 2, w["L"] / 2], color=c, lw=3)
-            axg.plot(w["x"] + 0.12 * np.abs(I) / Imax, r.z[wires.index(w)], color=theme.TEXT_DIM, lw=1)
+            axg.plot(w["x"] + 0.12 * np.abs(I) / Imax, z, color=theme.TEXT_DIM, lw=1)
         axg.annotate("", xy=(wires[-1]["x"] + 0.25, 0), xytext=(wires[-1]["x"] + 0.05, 0),
                      arrowprops=dict(arrowstyle="-|>", color=theme.ACCENT, lw=2))
         axg.set_aspect("equal")
@@ -107,8 +191,6 @@ class YagiUda(ModulePage):
         axg.grid(color=theme.GRID, alpha=0.25)
 
         th = np.linspace(0, 2 * np.pi, 361)
-        # E-επίπεδο: φ=0/180 (x–z), H-επίπεδο: θ=90° (x–y)
-        # E-επίπεδο: γωνία ψ από τον +x στο επίπεδο x–z  ⇒  θ = acos(sinψ), φ = 0 ή π
         thE = np.arccos(np.clip(np.sin(th), -1, 1))
         phE = np.where(np.cos(th) >= 0, 0.0, np.pi)
         UE = r.intensity(thE, phE)

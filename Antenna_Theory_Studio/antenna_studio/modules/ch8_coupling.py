@@ -67,11 +67,17 @@ class MutualCoupling(ModulePage):
         ax2.plot(scan, Zs.imag, color=theme.ACCENT4, lw=2, label="X_scan")
         ax2.set_xlabel(tr("γωνία σάρωσης από broadside (°)", "scan angle from broadside (°)"))
         ax2.set_ylabel("Ω")
-        ax3 = ax2.twinx()
-        ax3.plot(scan, 1 - np.abs(G) ** 2, color=theme.ACCENT2, lw=1.6, ls="--")
-        ax3.set_ylim(0, 1.05); ax3.set_ylabel(tr("1−|Γ|² (μεταφερόμενη ισχύς)", "1−|Γ|² (power delivered)"),
-                                              color=theme.ACCENT2)
-        ax3.tick_params(colors=theme.ACCENT2, labelsize=8)
+        if getattr(self, "_ax3", None) is not None:
+            try:
+                self._ax3.remove()
+            except Exception:
+                pass
+            self._ax3 = None
+        self._ax3 = ax2.twinx()
+        self._ax3.plot(scan, 1 - np.abs(G) ** 2, color=theme.ACCENT2, lw=1.6, ls="--")
+        self._ax3.set_ylim(0, 1.05); self._ax3.set_ylabel(tr("1−|Γ|² (μεταφερόμενη ισχύς)", "1−|Γ|² (power delivered)"),
+                                                          color=theme.ACCENT2)
+        self._ax3.tick_params(colors=theme.ACCENT2, labelsize=8)
         sg = np.degrees(np.arcsin(min(1, max(-1, 1 / d - 1)))) if 1 / d - 1 < 1 else None
         if sg is not None:
             ax2.axvline(sg, color=theme.DANGER, ls=":", lw=1.2)

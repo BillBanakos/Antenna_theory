@@ -87,19 +87,19 @@ class Chapter2Pattern(ModulePage):
     def update_plot(self):
         if not hasattr(self, "canvas3d"):
             return
-        # --- 3D επιφάνεια ---
+        # --- 3D επιφάνεια (βελτιστοποιημένο πλέγμα για μηδενικό lag) ---
         ax = self.canvas3d.ax
         ax.clear()
-        theta = np.linspace(1e-3, np.pi - 1e-3, 120)
-        phi = np.linspace(0, 2 * np.pi, 120)
+        theta = np.linspace(1e-3, np.pi - 1e-3, 64)
+        phi = np.linspace(0, 2 * np.pi, 64)
         T, P = np.meshgrid(theta, phi)
         r = self._pattern_theta(T)
         r = r / max(np.max(r), 1e-9)
         X = r * np.sin(T) * np.cos(P)
         Y = r * np.sin(T) * np.sin(P)
         Z = r * np.cos(T)
-        ax.plot_surface(X, Y, Z, cmap="viridis", alpha=0.9, edgecolor="none",
-                        rcount=60, ccount=60)
+        ax.plot_surface(X, Y, Z, cmap="viridis", alpha=0.92, edgecolor="none",
+                        rcount=40, ccount=40, antialiased=False)
         ax.plot([0, 0], [0, 0], [-0.6, 0.6], color=theme.TEXT, lw=3)
         m = 1.0
         ax.set_xlim(-m, m); ax.set_ylim(-m, m); ax.set_zlim(-m, m)

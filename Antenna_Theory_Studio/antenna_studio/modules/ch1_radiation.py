@@ -1,8 +1,8 @@
 """
 Κεφ. 1 — Μηχανισμός ακτινοβολίας & κατανομή ρεύματος σε λεπτό σύρμα (§1.3–1.4).
 
-Animated: στάσιμο κύμα ρεύματος I(z') = I0 sin[k(l/2 - |z'|)] για διάφορα μήκη,
-με τις χαρακτηριστικές μορφές (τριγωνικό, ημικυματικό, λ, 3λ/2).
+Βελτιστοποιημένο animation χωρίς ax.clear() σε κάθε καρέ + αυτόματη παύση
+όταν η σελίδα δεν είναι ορατή (μηδενικό background CPU!).
 """
 
 import numpy as np
@@ -28,6 +28,7 @@ class Chapter1Radiation(ModulePage):
 
     def build_controls(self, form):
         self.t = 0.0
+        self._artists_ready = False
 
         self.preset = QComboBox()
         self.preset.addItems(list(self.PRESETS.keys()))
@@ -55,18 +56,26 @@ class Chapter1Radiation(ModulePage):
 
         self.add_theory(
             "<b>Συνθήκη ακτινοβολίας:</b> χρονικά μεταβαλλόμενο ρεύμα ⇔ "
-            "επιτάχυνση/επιβράδυνση φορτίου.  Το ρεύμα μηδενίζεται στα ανοιχτά "
-            "άκρα.  Μέγιστο στο σημείο τροφοδοσίας <i>μόνο</i> όταν l = λ/2."
+            "επιτάχυνση/επιβράδυνση φορτίου. Το ρεύμα μηδενίζεται στα ανοιχτά "
+            "άκρα. Μέγιστο στο σημείο τροφοδοσίας <i>μόνο</i> όταν l = λ/2."
         )
 
-        self.timer = QTimer()
+        self.timer = QTimer(self)
+        self.timer.setInterval(33)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(40)
 
     def build_canvas(self):
         self.canvas = MplCanvas(figsize=(7.4, 5.6))
         self.canvas_container.addWidget(StyledNavToolbar(self.canvas, self))
         self.canvas_container.addWidget(self.canvas)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.timer.start()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.timer.stop()
 
     def _preset_changed(self):
         key = self.preset.currentText()
@@ -77,35 +86,47 @@ class Chapter1Radiation(ModulePage):
         self.update_plot()
 
     def _tick(self):
-        self.t += 0.18
-        self.update_plot()
+        """Γρήγορη ενημέρωση μόνο της καμπύλης ρεύματος (χωρίς ax.clear / rebuild!)."""
+        if not self._artists_ready:
+            return
+        self.t += 0.16
+        I = self._env * np.cos(self.t)
+        self._line_I.set_ydata(I)
+        self._poly_fill.set_xy(np.column_stack([
+            np.concatenate([self._z, self._z[::-1]]),
+            np.concatenate([I, np.zeros_like(I)])
+        ]))
+        self.canvas.draw_idle()
 
     def update_plot(self):
         if not hasattr(self, "canvas"):
             return
         ax = self.canvas.ax
         ax.clear()
-        L = self.len_slider.value() / 100.0  # l/λ
+        L = self.len_slider.value() / 100.0
         k = 2 * np.pi
-        z = np.linspace(-L / 2, L / 2, 600)
-        env = np.sin(k * (L / 2 - np.abs(z)))      # στιγμιαία περιβάλλουσα ρεύματος
-        I = env * np.cos(self.t)                    # χρονική ταλάντωση
+        z = np.linspace(-L / 2, L / 2, 400)
+        env = np.sin(k * (L / 2 - np.abs(z)))
+        I = env * np.cos(self.t)
+        self._z = z
+        self._env = env
 
         ax.axhline(0, color=theme.GRID, lw=1)
-        # το σύρμα
-        ax.plot([-L / 2, L / 2], [0, 0], color=theme.TEXT, lw=6, solid_capstyle="round",
-                zorder=1, alpha=0.5)
-        # σημείο τροφοδοσίας
+        ax.plot([-L / 2, L / 2], [0, 0], color=theme.COPPER, lw=6, solid_capstyle="round",
+                zorder=1, alpha=0.65)
         ax.plot(0, 0, "o", color=theme.ACCENT3, ms=9, zorder=5, label="τροφοδοσία")
 
-        ax.fill_between(z, 0, I, color=theme.ACCENT, alpha=0.35)
-        ax.plot(z, I, color=theme.ACCENT, lw=2.5, label="I(z', t)")
+        from matplotlib.patches import Polygon
+        pts = np.column_stack([np.concatenate([z, z[::-1]]), np.concatenate([I, np.zeros_like(I)])])
+        self._poly_fill = Polygon(pts, closed=True, facecolor=theme.ACCENT, edgecolor="none", alpha=0.30)
+        ax.add_patch(self._poly_fill)
+        self._line_I, = ax.plot(z, I, color=theme.ACCENT, lw=2.5, label="I(z', t)")
+
         if self.chk_envelope.isChecked():
             ax.plot(z, np.abs(env), color=theme.ACCENT2, lw=1.4, ls="--", label="|I| περιβάλλουσα")
             ax.plot(z, -np.abs(env), color=theme.ACCENT2, lw=1.4, ls="--")
 
         if self.chk_charge.isChecked():
-            # δεσμίδες φορτίου ανά λ/2 (διαφορά προσήμου)
             n_half = int(L / 0.5)
             for i in range(n_half + 1):
                 zc = -L / 2 + i * 0.5
@@ -120,10 +141,9 @@ class Chapter1Radiation(ModulePage):
         ax.set_xlabel("θέση κατά μήκος z' (σε λ)")
         ax.set_ylabel("κανονικ. ρεύμα I/I₀")
         ax.set_title(f"Κατανομή ρεύματος — l = {L:.2f} λ")
-        ax.legend(loc="upper right", facecolor=theme.BG_PANEL, edgecolor=theme.GRID,
-                  labelcolor=theme.TEXT, fontsize=9)
+        theme.legend(ax, loc="upper right", fontsize=9)
+        self._artists_ready = True
 
-        # ενημερωτικό κείμενο
         if abs(L - 0.5) < 0.03:
             msg = "l = λ/2: μέγιστο ρεύμα στο κέντρο ⇒ R_in = R_r = 73 Ω."
         elif abs(L - 1.0) < 0.04:
@@ -135,5 +155,4 @@ class Chapter1Radiation(ModulePage):
         else:
             msg = "Ημιτονοειδής κατανομή· μηδενισμός πάντα στα ανοιχτά άκρα."
         self.info.setText("ℹ " + msg)
-
         self.canvas.refresh()

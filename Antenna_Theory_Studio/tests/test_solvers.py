@@ -213,3 +213,74 @@ def test_resonator_fit_with_cable_delay():
     assert r["Q"] == pytest.approx(32, rel=0.03)
     assert r["R"] == pytest.approx(58, rel=0.03)
     assert r["rms"] < 1e-3
+
+
+# ----------------------------- v4 Solvers & CAD -----------------------------
+def test_mom_3d_geometries():
+    r_d = mom.v_dipole_3d(0.5, 180.0, 20, 0.002)
+    r_m = mom.monopole_ground_3d(0.25, 20, 0.002)
+    assert r_m.Zin == pytest.approx(0.5 * r_d.Zin, rel=1e-6)
+    assert 10 * np.log10(r_m.max_directivity(31)[0]) == pytest.approx(
+        10 * np.log10(r_d.max_directivity(31)[0]) + 3.01, abs=0.15)
+    r_f = mom.folded_dipole_3d(0.475, 0.02, 20, 0.002)
+    assert 240 < r_f.Zin.real < 380
+    r_l = mom.circular_loop_3d(1.0, 28, 0.002)
+    assert 80 < r_l.Zin.real < 150
+
+
+def test_matching_v4_double_stub_and_multisection():
+    # Edge case RL == Z0 returns 1 solution without crashing
+    s_eq = M.single_stub_shunt(50 + 30j, 50, "short")
+    assert len(s_eq) == 1
+    assert abs(M.gamma(M.stub_input(50 + 30j, 50, s_eq[0]["d"], s_eq[0]["l"], "short"), 50)) < 1e-9
+    # Double stub match + forbidden region
+    ds = M.double_stub_shunt(25 + 40j, 50, 0.125, "short")
+    assert len(ds) == 2
+    for sol in ds:
+        assert abs(M.gamma(M.double_stub_input(25 + 40j, 50, 0.125, sol["l1"], sol["l2"], "short"), 50)) < 1e-9
+    assert M.double_stub_shunt(15 + 0j, 50, 0.125, "short") == []  # g_L = 50/15 > 2 (forbidden)
+    # Binomial & Chebyshev 3-section 50 -> 200 Ω
+    zb = M.multisection_binomial(200, 50, 3)
+    assert zb[1] == pytest.approx(100.0, rel=1e-3)
+    zc = M.multisection_chebyshev(200, 50, 3, 0.05)
+    assert zc[1] == pytest.approx(100.0, rel=1e-2)
+
+
+def test_fdtd_dielectric_and_pulse():
+    s = fdtd.FDTD2D(nx=120, ny=120, ppw=14)
+    s.setup("lens", excitation="pulse")
+    s.step(120)
+    assert np.isfinite(s.Ez).all() and len(s.probe_hist) == 120
+
+
+def test_patch_losses_helix_babinet_smart_mimo(tmp_path):
+    from antenna_studio.core import cad_export as CAD
+    pl = F.patch_losses_and_bw(2.45e9, 4.4, 1.6e-3, tan_d=0.02)
+    assert 0.30 < pl["efficiency"] < 0.70
+    assert pl["w_50"] * 1e3 == pytest.approx(3.06, abs=0.15)
+    hx = F.helix_metrics(10, 1.0, 0.25)
+    assert hx["mode"] == "axial" and hx["R_in"] == pytest.approx(140.0)
+    Zs = F.babinet_slot_impedance(73.1 + 42.5j)
+    assert abs(np.sqrt(Zs * (73.1 + 42.5j))) == pytest.approx(F.ETA0 / 2, rel=1e-6)
+    # Smart antennas MVDR & DOA & MIMO
+    w, sinr = AR.mvdr_weights(8, 0.5, 10, [-30, 45], snr_db=20.0, inr_db=30.0)
+    assert sinr > 26.0
+    c4_uncorr = AR.mimo_capacity_bps_hz(4, 4, 20, rho=0.0)
+    c4_corr = AR.mimo_capacity_bps_hz(4, 4, 20, rho=0.85)
+    assert c4_uncorr > 2.5 * AR.mimo_capacity_bps_hz(1, 1, 20, rho=0.0)
+    assert c4_corr < c4_uncorr
+    # CAD & NEC exports
+    dxf = CAD.export_patch_dxf(str(tmp_path / "p.dxf"), 37.0, 29.0, 9.0, 3.0)
+    kic = CAD.export_patch_kicad(str(tmp_path / "p.kicad_mod"), 37.0, 29.0, 9.0, 3.0)
+    nec = CAD.export_nec_wires(str(tmp_path / "d.nec"), [((0, 0, -0.25), (0, 0, 0.25), 11)], 0.001)
+    assert (tmp_path / "p.dxf").stat().st_size > 200
+    assert (tmp_path / "p.kicad_mod").stat().st_size > 200
+    assert (tmp_path / "d.nec").stat().st_size > 100
+    _ = (dxf, kic, nec)
+    # Time-domain TDR & 2-antenna gain
+    f = np.linspace(2e9, 3e9, 201)
+    s11 = 0.2 * np.exp(-1j * 2 * np.pi * f * 1.0e-9)
+    t_ns, td_db, _ = TS.time_domain_s11(f, s11)
+    assert len(t_ns) == len(td_db)
+    s21 = (10 ** (6.0 / 10.0)) * (F.C0 / f) / (4 * np.pi * 1.5)
+    assert TS.two_antenna_gain_db(f, s21, 1.5)[0] == pytest.approx(6.0, abs=0.05)

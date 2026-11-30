@@ -23,6 +23,7 @@ class EquationView(FigureCanvas):
 
     def show_lines(self, lines):
         """lines: λίστα από (text, kind) όπου kind ∈ {title, eq, sub, result, note}."""
+        self.fig.patch.set_facecolor(theme.BG_BASE)
         self.ax.clear()
         self.ax.axis("off")
         self.ax.set_facecolor(theme.BG_BASE)

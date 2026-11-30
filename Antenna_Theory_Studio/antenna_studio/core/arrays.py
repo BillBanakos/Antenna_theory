@@ -194,3 +194,126 @@ def grating_lobes_uv(u0, v0, dx, dy, lattice="rect", order=3):
                 v = v0 + q / dy
             pts.append((u, v))
     return np.array(pts)
+
+
+# ---- Σύνθεση Schelkunoff (μοναδιαίος κύκλος z-επιπέδου, Balanis §6.7) ------
+
+def schelkunoff_weights(zeros):
+    """Βάρη στοιχείων a_n από τις ρίζες z_k στον μοναδιαίο κύκλο: Π(z − z_k) = Σ a_n z^n."""
+    z = np.asarray(zeros, dtype=complex)
+    # np.poly επιστρέφει συντελεστές από ανώτερη δύναμη προς σταθερό όρο
+    coeffs = np.poly(z)[::-1]
+    return coeffs / max(np.max(np.abs(coeffs)), 1e-12)
+
+
+def schelkunoff_af(theta, zeros, d=0.5, beta=0.0):
+    """|AF(θ)| = |Π (e^{jψ} − z_k)| με ψ = kd cosθ + β."""
+    th = np.asarray(theta, dtype=float)
+    psi = 2 * np.pi * d * np.cos(th) + beta
+    z = np.exp(1j * psi)
+    af = np.ones_like(z, dtype=complex)
+    for zk in zeros:
+        af *= (z - zk)
+    return np.abs(af) / max(np.max(np.abs(af)), 1e-12)
+
+
+# ---- Ευρυζωνική σάρωση: Phase Shifters vs True-Time Delay (Beam Squint) ----
+
+def beam_squint_factor(theta_broadside, N, d_f0, scan_deg, f_ratio, mode="phase"):
+    """Παράγοντας διάταξης σε συχνότητα f = f_ratio · f0 (γωνία από broadside).
+
+    mode='phase': σταθερή φάση β₀ = −k₀ d sin(θ₀) ⇒ η δέσμη ολισθαίνει (beam squint).
+    mode='ttd'  : πραγματική χρονική καθυστέρηση τ_n = x_n sin(θ₀)/c ⇒ μηδενικό squint!
+    """
+    th = np.asarray(theta_broadside, dtype=float)
+    n = np.arange(N) - (N - 1) / 2.0
+    if mode == "ttd":
+        psi = 2 * np.pi * d_f0 * f_ratio * (np.sin(th) - np.sin(np.radians(scan_deg)))
+    else:
+        psi = 2 * np.pi * d_f0 * (f_ratio * np.sin(th) - np.sin(np.radians(scan_deg)))
+    af = np.exp(1j * np.outer(psi, n)) @ np.ones(N)
+    return np.abs(af) / N
+
+
+def squint_angle_deg(scan_deg, f_ratio):
+    """Θεωρητική γωνία δέσμης με σταθερούς phase shifters: sinθ(f) = (f0/f)·sinθ0."""
+    s = np.sin(np.radians(scan_deg)) / max(f_ratio, 1e-6)
+    return float(np.degrees(np.arcsin(np.clip(s, -1.0, 1.0))))
+
+
+# ---- Έξυπνες Κεραίες, DOA & MIMO (Balanis Κεφ. 16 / 5G) ---------------------
+
+def _ula_steering(N, d, theta_deg):
+    """Διάνυσμα οδήγησης ULA για γωνία από broadside (μοίρες)."""
+    n = np.arange(N)
+    return np.exp(1j * 2 * np.pi * d * n * np.sin(np.radians(theta_deg)))
+
+
+def mvdr_weights(N, d, theta_sig_deg, theta_int_degs, snr_db=20.0, inr_db=30.0):
+    """Προσαρμοστικός διαμορφωτής δέσμης MVDR / Capon: w = R⁻¹a / (aᴴR⁻¹a)."""
+    a_s = _ula_steering(N, d, theta_sig_deg)
+    R = np.eye(N, dtype=complex)  # ισχύς θορύβου = 1
+    p_s = 10 ** (snr_db / 10.0)
+    p_i = 10 ** (inr_db / 10.0)
+    R = R + 0.0 * p_s * np.outer(a_s, a_s.conj())
+    for ti in theta_int_degs:
+        ai = _ula_steering(N, d, ti)
+        R = R + p_i * np.outer(ai, ai.conj())
+    Rinv_a = np.linalg.solve(R, a_s)
+    w = Rinv_a / (a_s.conj() @ Rinv_a)
+    # Υπολογισμός SINR εξόδου
+    sig_pow = p_s * abs(w.conj() @ a_s) ** 2
+    in_pow = float(np.real(w.conj() @ R @ w))
+    sinr_db = 10 * np.log10(max(sig_pow, 1e-18) / max(in_pow, 1e-18))
+    return w, sinr_db
+
+
+def doa_spectra(N, d, thetas_deg, snr_db=15.0, n_snapshots=250, seed=0):
+    """Εκτίμηση γωνίας άφιξης (DOA): Bartlett, Capon (MVDR) και MUSIC."""
+    rng = np.random.default_rng(seed)
+    M = len(thetas_deg)
+    A = np.column_stack([_ula_steering(N, d, th) for th in thetas_deg]) if M else np.zeros((N, 0), complex)
+    amp = 10 ** (snr_db / 20.0)
+    S = (rng.normal(size=(M, n_snapshots)) + 1j * rng.normal(size=(M, n_snapshots))) / np.sqrt(2) * amp
+    noise = (rng.normal(size=(N, n_snapshots)) + 1j * rng.normal(size=(N, n_snapshots))) / np.sqrt(2)
+    X = A @ S + noise
+    R = (X @ X.conj().T) / n_snapshots + 1e-6 * np.eye(N)
+    Rinv = np.linalg.inv(R)
+    eigvals, eigvecs = np.linalg.eigh(R)
+    # Υποχώρος θορύβου: τα N − M μικρότερα ιδιοδιανύσματα
+    En = eigvecs[:, :max(1, N - M)]
+    Pn = En @ En.conj().T
+
+    grid = np.linspace(-90, 90, 721)
+    n = np.arange(N)[:, None]
+    Steer = np.exp(1j * 2 * np.pi * d * n * np.sin(np.radians(grid))[None, :])  # (N, G)
+    bart = np.real(np.sum(Steer.conj() * (R @ Steer), axis=0))
+    capon = 1.0 / np.maximum(np.real(np.sum(Steer.conj() * (Rinv @ Steer), axis=0)), 1e-12)
+    music = 1.0 / np.maximum(np.real(np.sum(Steer.conj() * (Pn @ Steer), axis=0)), 1e-12)
+
+    def _norm_db(x):
+        return 10 * np.log10(np.maximum(x / max(np.max(x), 1e-18), 1e-6))
+
+    return grid, _norm_db(bart), _norm_db(capon), _norm_db(music)
+
+
+def mimo_ecc_sparams(s11, s21, s12, s22):
+    """Envelope Correlation Coefficient (ECC) 2×2 MIMO από S-παραμέτρους (Blanch 2003)."""
+    num = np.abs(np.conj(s11) * s12 + np.conj(s21) * s22) ** 2
+    den = (1.0 - np.abs(s11) ** 2 - np.abs(s21) ** 2) * (1.0 - np.abs(s22) ** 2 - np.abs(s12) ** 2)
+    return np.clip(num / np.maximum(den, 1e-12), 0.0, 1.0)
+
+
+def mimo_diversity_gain(ecc):
+    """Κέρδος ποικιλομορφίας (dB): DG = 10·√(1 − |ρ|²)."""
+    return 10.0 * np.sqrt(np.maximum(1.0 - np.asarray(ecc), 0.0))
+
+
+def mimo_capacity_bps_hz(Nt, Nr, snr_db, rho=0.0):
+    """Εργοδική χωρητικότητα MIMO (bits/s/Hz) με εκθετική συσχέτιση ρ μεταξύ στοιχείων."""
+    snr = 10 ** (snr_db / 10.0)
+    idx = np.arange(min(Nt, Nr))
+    Rcorr = rho ** np.abs(idx[:, None] - idx[None, :])
+    eigs = np.linalg.eigvalsh(Rcorr)
+    return float(np.sum(np.log2(1.0 + (snr / Nt) * np.maximum(eigs, 0.0))))
+

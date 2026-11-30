@@ -1,9 +1,9 @@
 """
 core/wire_antennas.py — Βρόχοι (Κεφ. 5) και log-periodic δίπολα (Κεφ. 11).
 
-Η ανάλυση LPDA γίνεται ΠΛΗΡΩΣ: πίνακας εμπεδήσεων στοιχείων από MoM (core/mom)
-+ δίκτυο γραμμής τροφοδοσίας με διασταύρωση (Carrel/Kyle). Έτσι φαίνεται
-η «ενεργός περιοχή» και η σταθερότητα κέρδους/εμπέδησης με τη συχνότητα.
+Η ανάλυση LPDA γίνεται ΠΛΗΡΩΣ: πίνακας εμπεδήσεων στοιχείων από MoM με
+προσαρμοστική κατάτμηση ανά μήκος σύρματος (core/mom) + δίκτυο γραμμής
+τροφοδοσίας με διασταύρωση (Carrel/Kyle).
 """
 
 import numpy as np
@@ -61,22 +61,16 @@ def loop_loss_resistance(radius_m, wire_radius_m, f_hz, sigma=5.8e7, turns=1):
 # ============================================================================
 
 def lpda_design(tau, sigma, f_min, f_max, L_over_d=125.0):
-    """Σχεδιαστικές εξισώσεις Carrel.
-
-    α = arctan[(1−τ)/(4σ)],  Bar = 1.1 + 7.7(1−τ)²·cot α,
-    Bs = B·Bar (B = f_max/f_min),  N = 1 + ln(Bs)/ln(1/τ),
-    L_max = λ_max/2, L_n+1 = τ L_n,  R_n+1 = τ R_n,  d_n = 2σ L_n.
-    Επιστρέφει dict με όλα + λίστες μηκών/θέσεων (m).
-    """
+    """Σχεδιαστικές εξισώσεις Carrel."""
     alpha = np.arctan((1 - tau) / (4 * sigma))
     B = f_max / f_min
     Bar = 1.1 + 7.7 * (1 - tau) ** 2 / np.tan(alpha)
     Bs = B * Bar
     N = int(np.ceil(1 + np.log(Bs) / np.log(1 / tau)))
     lam_max = C0 / f_min
-    L1 = lam_max / 2                                       # μακρύτερο στοιχείο = λ_max/2
+    L1 = lam_max / 2
     lengths = L1 * tau ** np.arange(N)
-    R1 = L1 / (2 * np.tan(alpha))                          # απόσταση από την κορυφή
+    R1 = L1 / (2 * np.tan(alpha))
     apex_dist = R1 * tau ** np.arange(N)
     spacing = -np.diff(apex_dist)
     boom = apex_dist[0] - apex_dist[-1]
@@ -97,31 +91,27 @@ def _tl_y(Z0, beta_l, crossed):
     return np.array([[c * y, off], [off, c * y]], dtype=complex)
 
 
-def lpda_analyze(design, f_hz, Z0_feed=100.0, Z_term=None, radius_lam=None, nseg=10):
-    """Ανάλυση LPDA σε μία συχνότητα: MoM για τα στοιχεία + δίκτυο τροφοδοσίας.
-
-    Θύρα τροφοδοσίας στο ΜΙΚΡΟΤΕΡΟ στοιχείο (κορυφή). Z_term: τερματισμός πίσω
-    από το μεγαλύτερο (None = ανοιχτό). Επιστρέφει dict(Zin, res, Vports, Iports).
-    """
+def lpda_analyze(design, f_hz, Z0_feed=100.0, Z_term=None, radius_lam=None, nseg=12):
+    """Ανάλυση LPDA σε μία συχνότητα: προσαρμοστικό MoM + δίκτυο τροφοδοσίας."""
     lam = C0 / f_hz
     L = design["lengths"] / lam
-    x = (design["apex"][0] - design["apex"]) / lam          # μεγαλύτερο στο x=0
+    x = (design["apex"][0] - design["apex"]) / lam
     N = len(L)
     a = radius_lam if radius_lam else float(np.min(design["radii"]) / lam)
     a = min(a, float(np.min(L)) / 20)
     wires = [dict(L=float(L[n]), x=float(x[n]), V=0.0) for n in range(N)]
-    # αντίστροφα για να είναι το μικρότερο πρώτο (θύρα 1 = κορυφή)
     order = np.argsort(L)
     wires = [wires[i] for i in order]
     xs = np.array([w["x"] for w in wires])
-    # --- πίνακας αγωγιμοτήτων στοιχείων από MoM (μία λύση ανά θύρα) ---
-    Zmat, nb, nodes, delta = mom.build_matrix(wires, a, nseg)
-    rhs = np.zeros((N * nb, N), dtype=complex)
+    # Προσαρμοστική κατάτμηση ανά μήκος σύρματος (καλύτερη ακρίβεια σε μεγάλα στοιχεία!)
+    Zmat, offsets, nbs, nodes, delta = mom.build_matrix_adaptive(
+        wires, a, segs_per_lam=max(14, int(nseg) * 2), min_seg=6, max_seg=28)
+    ntot = sum(nbs)
+    rhs = np.zeros((ntot, N), dtype=complex)
     for p in range(N):
-        rhs[p * nb + nb // 2, p] = 1.0
-    sol = np.linalg.solve(Zmat, rhs)                         # (N*nb, N)
-    Yant = np.array([[sol[q * nb + nb // 2, p] for p in range(N)] for q in range(N)])
-    # --- δίκτυο γραμμής: τμήματα μεταξύ διαδοχικών στοιχείων, διασταυρωμένα ---
+        rhs[offsets[p] + nbs[p] // 2, p] = 1.0
+    sol = np.linalg.solve(Zmat, rhs)
+    Yant = np.array([[sol[offsets[q] + nbs[q] // 2, p] for p in range(N)] for q in range(N)])
     Ytl = np.zeros((N, N), dtype=complex)
     k = 2 * np.pi
     for n in range(N - 1):
@@ -135,9 +125,8 @@ def lpda_analyze(design, f_hz, Z0_feed=100.0, Z_term=None, radius_lam=None, nseg
     Isrc = np.zeros(N, dtype=complex); Isrc[0] = 1.0
     V = np.linalg.solve(Ytot, Isrc)
     Zin = V[0] / Isrc[0]
-    # ρεύματα βάσεων από υπέρθεση λύσεων θυρών
     c = sol @ V
-    coeffs = [c[j * nb:(j + 1) * nb] for j in range(N)]
+    coeffs = [c[offsets[j]:offsets[j] + nbs[j]] for j in range(N)]
     res = mom.WireResult(wires, nodes, coeffs, delta, Zin, 0, a)
     Iports = Yant @ V
     return dict(Zin=Zin, res=res, V=V, I=Iports, wires=wires, lam=lam)

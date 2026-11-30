@@ -1,0 +1,42 @@
+name: release (Desktop Bundles)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: AntennaTheoryStudio-windows
+          - os: ubuntu-latest
+            artifact: AntennaTheoryStudio-linux
+          - os: macos-latest
+            artifact: AntennaTheoryStudio-macos
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: Antenna_Theory_Studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies + PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pyinstaller
+      - name: Build standalone bundle
+        run: pyinstaller --noconfirm antenna_studio.spec
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: Antenna_Theory_Studio/dist/*

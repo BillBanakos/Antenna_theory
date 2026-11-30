@@ -94,13 +94,19 @@ class TaylorWoodward(ModulePage):
         ax.grid(color=theme.GRID, alpha=0.3)
         theme.legend(ax, loc="upper right")
 
+        if getattr(self, "_axw2", None) is not None:
+            try:
+                self._axw2.remove()
+            except Exception:
+                pass
+            self._axw2 = None
         idx = np.arange(N)
         axw.bar(idx, np.abs(w) / np.abs(w).max(), color=theme.ACCENT, alpha=0.85)
         if m == 2:
-            axw2 = axw.twinx()
-            axw2.plot(idx, np.degrees(np.angle(w)), "o-", color=theme.ACCENT2, ms=3, lw=1)
-            axw2.set_ylabel(tr("φάση (°)", "phase (°)"), color=theme.ACCENT2)
-            axw2.tick_params(colors=theme.ACCENT2, labelsize=8)
+            self._axw2 = axw.twinx()
+            self._axw2.plot(idx, np.degrees(np.angle(w)), "o-", color=theme.ACCENT2, ms=3, lw=1)
+            self._axw2.set_ylabel(tr("φάση (°)", "phase (°)"), color=theme.ACCENT2)
+            self._axw2.tick_params(colors=theme.ACCENT2, labelsize=8)
         axw.set_xlabel(tr("στοιχείο", "element")); axw.set_ylabel(tr("σχετικό πλάτος", "relative amplitude"))
         axw.set_title(tr("Διέγερση", "Excitation"), color=theme.TEXT, fontsize=10)
         axw.grid(color=theme.GRID, alpha=0.25, axis="y")

@@ -605,3 +605,111 @@ CIRCULAR_MODES = {
     "TM010": 3.8318,
     "TM310": 4.2012,
 }
+
+
+# ============================================================================
+#  Γραμμές μικροταινίας, απώλειες/S11 patch, Ελικοειδής (Κεφ. 10) & Σχισμή (Κεφ. 12)
+# ============================================================================
+
+def microstrip_z0(W, h, eps_r):
+    """Χαρακτηριστική εμπέδηση γραμμής μικροταινίας (Hammerstad / Pozar §3.8)."""
+    u = W / h
+    ere = eps_reff(eps_r, W, h)
+    if u <= 1.0:
+        return 60.0 / np.sqrt(ere) * np.log(8.0 / u + 0.25 * u)
+    return 120.0 * np.pi / (np.sqrt(ere) * (u + 1.393 + 0.667 * np.log(u + 1.444)))
+
+
+def microstrip_width(Z0_target, h, eps_r):
+    """Σύνθεση πλάτους W (m) γραμμής μικροταινίας για δοσμένη Z0 (Pozar §3.8)."""
+    A = Z0_target / 60.0 * np.sqrt((eps_r + 1.0) / 2.0) + (eps_r - 1.0) / (eps_r + 1.0) * (0.23 + 0.11 / eps_r)
+    u = 8.0 * np.exp(A) / (np.exp(2.0 * A) - 2.0)
+    if u > 2.0:
+        B = 377.0 * np.pi / (2.0 * Z0_target * np.sqrt(eps_r))
+        u = (2.0 / np.pi) * (B - 1.0 - np.log(2.0 * B - 1.0)
+                             + (eps_r - 1.0) / (2.0 * eps_r) * (np.log(B - 1.0) + 0.39 - 0.61 / eps_r))
+    return float(u * h)
+
+
+def patch_losses_and_bw(fr, eps_r, h, tan_d=0.002, sigma=5.8e7, Z0=50.0, R_feed=None):
+    """Πλήρες μοντέλο απωλειών, συντελεστών Q, απόδοσης & S11(f) ορθογώνιου patch.
+
+    Υπολογίζει Q_r (ακτινοβολία), Q_d = 1/tanδ (διηλεκτρικές), Q_c = h/δ_s (αγωγού),
+    συνολικό Q_t, απόδοση e_cd = Q_t/Q_r, κλασματικό BW (VSWR<2), και πλάτος γραμμής 50 Ω.
+    """
+    d = patch_design(fr, eps_r, h)
+    W, L, ere = d["W"], d["L"], d["eps_reff"]
+    lam = C0 / fr
+    # Συντελεστής Q ακτινοβολίας (μοντέλο κοιλότητας / γραμμής μεταφοράς)
+    # Q_r = c √εreff / (4 f h) · (G1_ref / (G1 + G12)) προσεγγιστικά από Balanis §14.2
+    Zr = 1.0 / (2.0 * (d["G1"] + d["G12"]))
+    # Χωρητικότητα κοιλότητας C = ε0 εreff W L / (2 h) ⇒ Q_r = ω R C
+    eps0 = 8.854187817e-12
+    C_cav = eps0 * ere * W * L / (2.0 * h)
+    Q_r = 2.0 * np.pi * fr * Zr * C_cav
+    # Διηλεκτρικές απώλειες & αγωγού (επιδερμικό βάθος δ_s)
+    Q_d = 1.0 / max(tan_d, 1e-7)
+    mu0 = 4e-7 * np.pi
+    delta_s = np.sqrt(1.0 / (np.pi * fr * mu0 * sigma))
+    Q_c = h / max(delta_s, 1e-12)
+    Q_t = 1.0 / (1.0 / Q_r + 1.0 / Q_d + 1.0 / Q_c)
+    eff = Q_t / Q_r
+    bw_vswr2 = (2.0 - 1.0) / (Q_t * np.sqrt(2.0))   # VSWR ≤ 2 (≈ −9.5 dB)
+    w_50 = microstrip_width(Z0, h, eps_r)
+    Z_qw = np.sqrt(Z0 * Zr)
+    w_qw = microstrip_width(Z_qw, h, eps_r)
+
+    # Σάρωση |S11(f)| γύρω από fr με παράλληλο RLC μοντέλο κοιλότητας
+    f_span = max(0.06, min(0.30, 5.0 * bw_vswr2))
+    freqs = np.linspace(fr * (1.0 - f_span), fr * (1.0 + f_span), 301)
+    R_res = Z0 if R_feed is None else float(R_feed)
+    Z_f = R_res / (1.0 + 1j * Q_t * (freqs / fr - fr / freqs))
+    s11 = (Z_f - Z0) / (Z_f + Z0)
+    return dict(**d, Q_r=Q_r, Q_d=Q_d, Q_c=Q_c, Q_t=Q_t, efficiency=eff,
+                bw_frac=bw_vswr2, w_50=w_50, Z_qw=Z_qw, w_qw=w_qw,
+                freqs=freqs, s11=s11)
+
+
+def helix_metrics(N_turns, C_lam, S_lam):
+    """Ελικοειδής κεραία (Balanis §10.3): κανονικός vs αξονικός ρυθμός.
+
+    N_turns : πλήθος σπειρών
+    C_lam   : περίμετρος C/λ (αξονικός ρυθμός: 0.75 ≤ C/λ ≤ 1.33)
+    S_lam   : βήμα σπειρών S/λ
+    """
+    alpha = np.arctan2(S_lam, C_lam)
+    alpha_deg = float(np.degrees(alpha))
+    L_turn = np.hypot(C_lam, S_lam)
+    L_total = N_turns * L_turn
+    axial_len = N_turns * S_lam
+    mode = "axial" if 0.75 <= C_lam <= 1.33 else ("normal" if C_lam < 0.5 else "transition")
+    # Κλασικές εμπειρικές σχέσεις Kraus/Balanis §10.3.1 (αξονικός ρυθμός)
+    R_in = 140.0 * C_lam
+    hpbw_deg = 52.0 / (C_lam * np.sqrt(max(N_turns * S_lam, 1e-4)))
+    fnbw_deg = 115.0 / (C_lam * np.sqrt(max(N_turns * S_lam, 1e-4)))
+    D0 = 15.0 * N_turns * (C_lam ** 2) * S_lam if mode == "axial" else 1.5
+    AR = (2.0 * N_turns + 1.0) / (2.0 * N_turns)
+    return dict(alpha_deg=alpha_deg, L_turn=L_turn, L_total=L_total, axial_len=axial_len,
+                mode=mode, R_in=R_in, hpbw_deg=hpbw_deg, fnbw_deg=fnbw_deg,
+                D0=D0, D0_dBi=10 * np.log10(max(D0, 1e-6)), AR=AR,
+                AR_dB=20 * np.log10(AR))
+
+
+def helix_axial_pattern(theta, N_turns, C_lam, S_lam, hansen_woodyard=True):
+    """Κανονικοποιημένο διάγραμμα αξονικής ελικοειδούς (Balanis εξ. 10-33)."""
+    th = np.asarray(theta, dtype=float)
+    L0 = np.hypot(C_lam, S_lam)
+    # Συνθήκη αυξημένης κατευθυντικότητας Hansen–Woodyard: p = L0 / (S + (2N+1)/(2N))
+    p = L0 / (S_lam + (2.0 * N_turns + 1.0) / (2.0 * N_turns)) if hansen_woodyard else L0 / (S_lam + 1.0)
+    psi = 2.0 * np.pi * (S_lam * np.cos(th) - L0 / p)
+    num = np.sin(N_turns * psi / 2.0)
+    den = np.sin(psi / 2.0)
+    af = np.where(np.abs(den) < 1e-9, N_turns, num / np.where(np.abs(den) < 1e-9, 1.0, den))
+    E = np.abs(np.cos(th) * af)
+    return E / max(np.max(E), 1e-12)
+
+
+def babinet_slot_impedance(Z_dipole):
+    """Αρχή Babinet–Booker (Balanis §12.8): Z_slot = η₀² / (4 · Z_dipole)."""
+    return (ETA0 ** 2) / (4.0 * complex(Z_dipole))
+

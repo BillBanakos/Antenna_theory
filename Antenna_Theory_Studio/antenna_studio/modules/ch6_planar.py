@@ -94,8 +94,8 @@ class Chapter6Planar(ModulePage):
         bx, by = self._progressive_phase()
 
         # πλέγμα ημισφαιρίου (θ:0..90, φ:0..360) προβολή u=sinθcosφ, v=sinθsinφ
-        th = np.linspace(0, np.pi / 2, 160)
-        ph = np.linspace(0, 2 * np.pi, 200)
+        th = np.linspace(0, np.pi / 2, 90)
+        ph = np.linspace(0, 2 * np.pi, 110)
         TH, PH = np.meshgrid(th, ph)
         psix = 2 * np.pi * dx * np.sin(TH) * np.cos(PH) + bx
         psiy = 2 * np.pi * dy * np.sin(TH) * np.sin(PH) + by
@@ -109,13 +109,20 @@ class Chapter6Planar(ModulePage):
         AF = afn(psix, M) * afn(psiy, N)
         AF = AF / max(AF.max(), 1e-9)
 
+        if getattr(self, "_cbar", None) is not None:
+            try:
+                self._cbar.remove()
+            except Exception:
+                pass
+            self._cbar = None
+
         ax0 = self.canvas.axes[0]
         ax0.clear()
         U = TH / (np.pi / 2)  # ακτίνα ∝ θ (0 στο ζενίθ)
         X = U * np.cos(PH); Y = U * np.sin(PH)
         if self.show3d.isChecked():
-            ax0.plot_surface(X, Y, AF, cmap="viridis", linewidth=0, antialiased=True,
-                             rcount=60, ccount=60)
+            ax0.plot_surface(X, Y, AF, cmap="viridis", linewidth=0, antialiased=False,
+                             rcount=42, ccount=42)
             ax0.set_zlim(0, 1)
             ax0.set_title("|AF| (ημισφαίριο, ακτίνα∝θ)", color=theme.TEXT, fontsize=10)
             ax0.set_facecolor(theme.BG_BASE)
@@ -124,11 +131,11 @@ class Chapter6Planar(ModulePage):
             ax0.tick_params(colors=theme.TEXT_DIM)
         else:
             cf = ax0.contourf(X, Y, 20 * np.log10(np.maximum(AF, 1e-3)),
-                              levels=40, cmap="viridis", vmin=-40, vmax=0)
+                              levels=32, cmap="viridis", vmin=-40, vmax=0)
             ax0.set_aspect("equal")
             ax0.set_title("|AF| (dB, κάτοψη u–v)", color=theme.TEXT, fontsize=10)
             ax0.tick_params(colors=theme.TEXT_DIM)
-            self.canvas.fig.colorbar(cf, ax=ax0, fraction=0.046, pad=0.04)
+            self._cbar = self.canvas.fig.colorbar(cf, ax=ax0, fraction=0.046, pad=0.04)
 
         # --- πλέγμα στοιχείων ---
         ax1 = self.canvas.axes[1]

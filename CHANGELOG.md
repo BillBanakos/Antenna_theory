@@ -1,41 +1,30 @@
 # Changelog
 
+## 4.0.0 — 2026-11-29
+
+### Νέες δυνατότητες UI & Απόδοση / UI & Performance
+- **Dark & Light mode** (`Ctrl+T` + κουμπί ☀/🌙 στο sidebar), με πλήρη υποστήριξη matplotlib & Qt (ιδανικό για φωτεινούς προβολείς αίθουσας).
+- **Ζωντανή φυσική όψη κεραίας (`core/sketches.py`, `F8`)**: 33 παραμετρικά σκαριφήματα πραγματικών κεραιών (χαλκός, PCB, γραμμές τροφοδοσίας, κυματοδηγοί, ανακλαστήρες, κύματα) που ενημερώνονται ζωντανά με κάθε slider.
+- **Μηδενικό lag & διορθώσεις διαρροών μνήμης**: αποφυγή επαναλαμβανόμενου `tight_layout` σε κάθε καρέ, coalescing ολισθητών, βελτιστοποιημένα 3D πλέγματα, και επιδιόρθωση διαρροών `twinx`/`twiny`/`colorbar` σε 5 modules (`ch4_mom`, `ch6_planar`, `ch6_taylor_wl`, `ch8_coupling`, `ch11_lpda`).
+- **Διατήρηση κατάστασης & Presets JSON (`Ctrl+S` / `Ctrl+O`)**: η αλλαγή γλώσσας, θέματος ή λειτουργίας παρουσίασης δεν μηδενίζει πλέον τις παραμέτρους των σελίδων.
+- **Αφαίρεση έκδοσης web** (πλήρης εστίαση στην desktop εφαρμογή Python/PySide6) + προσθήκη GitHub Actions release workflow για PyInstaller bundles.
+
+### Νέοι επιλυτές & αναβαθμίσεις / Solver Upgrades (`core/`)
+- **Γενικός 3D Thin-Wire EFIE MoM (`mom.py`)**: V-δίπολα, μονόπολα πάνω από PEC, αναδιπλωμένα δίπολα, μεγάλοι κυκλικοί βρόχοι, + προσαρμοστική κατάτμηση ανά μήκος σύρματος (`build_matrix_adaptive`, χρησιμοποιείται και στην LPDA).
+- **Berenger Split-Field PML & Διηλεκτρικά στο FDTD (`fdtd.py`, `fdtd_sandbox.py`)**: προδεσμευμένοι buffers, διηλεκτρικός φακός & radome, ευρυζωνικός παλμός Gauss, διαδραστική ζωγραφική PEC/εr/πηγών/αισθητήρα με το ποντίκι και ζωντανή κυματομορφή `Ez(t)`.
+- **Διαδραστικός Smith Chart (`matching.py`, `ch9_smith.py`)**: επιδιόρθωση `IndexError` για stub όταν `R_L = Z_0`, κλικ απευθείας στον χάρτη για `Z_L`, κύκλοι αγωγιμότητας `Y`, διπλό stub με απαγορευμένη περιοχή, πολυβάθμιοι Binomial/Chebyshev, πεπερασμένο `Q` απωλειών, εξαγωγή `.s1p`.
+- **Ασύγχρονος βελτιστοποιητής Yagi (`ch10_yagi.py`)**: τρέχει σε `QThread` με ακύρωση, ζωντανή πρόοδο, 3 στόχους (Gain / F/B / 50 Ω match) και εξαγωγή `.nec`.
+- **Patch S11, Απώλειες & CAD Export (`formulas.py`, `cad_export.py`, `ch14_patch.py`)**: `Q_r/Q_d/Q_c/Q_t`, απόδοση `e_cd`, ζωντανή καμπύλη `|S11(f)|`, πλάτος γραμμής 50 Ω & λ/4, εξαγωγή **DXF**, **KiCad `.kicad_mod`**, **NEC2 `.nec`**, και **`.s1p`**.
+- **VNA 2-Port & Time-Domain Gating (`touchstone.py`, `measurement.py`)**: πλήρης προβολή `S21` με εξαγωγή κέρδους 2 κεραιών (Friis) και **TDR / Time-Domain Gating (IFFT)** για απομόνωση ανακλάσεων.
+
+### 5 Νέες σελίδες (35 → 40)
+- `ch6_schelkunoff.py`: Σύνθεση Schelkunoff (διαδραστικό σύρσιμο ριζών στον μοναδιαίο κύκλο `|z|=1`).
+- `ch6_squint.py`: Beam Squint — Phase Shifters vs True-Time Delay (TTD).
+- `ch10_helix.py`: Ελικοειδής κεραία (Helix — κανονικός vs αξονικός ρυθμός, κυκλική πόλωση).
+- `ch12_slot.py`: Σχισμοκεραία & Αρχή Babinet–Booker (`Z_s · Z_d = η₀²/4`).
+- `ch16_smart_mimo.py`: Έξυπνες κεραίες (MVDR null steering, MUSIC/Capon DOA, χωρητικότητα MIMO).
+
+---
+
 ## 3.0.0 — 2026-11-29
-
-### Διορθώσεις (επηρεάζουν αποτελέσματα) / Fixes that change results
-- **Dolph–Tschebyscheff, άρτιο N**: τα πλάτη ήταν σε ανεστραμμένη σειρά (μέγιστα στα άκρα), δίνοντας
-  SLL ≈ −5…−9 dB αντί για τον στόχο. Πλέον: N = 6/−30 dB → −30.0 dB, N = 10/−26 dB → −26.0 dB.
-  Even-N Dolph amplitudes were reversed (edges largest); now they meet the design SLL.
-- **Αντίσταση εισόδου patch**: χρησιμοποιούσε οριακές προσεγγίσεις του G₁ και αγνοούσε το G₁₂
-  (Balanis παρ. 14.3/14.4: 152 Ω αντί 228 Ω). Πλέον ακριβής ολοκλήρωση G₁, αμοιβαία G₁₂ και
-  R_in = 1/[2(G₁ + G₁₂)]· οι προσεγγίσεις εμφανίζονται για σύγκριση.
-  Patch input resistance now uses the exact slot conductance plus mutual conductance.
-
-### Πλατφόρμα / Platform
-- PyQt5 → **PySide6** (Qt 6, LGPL).
-- **Δίγλωσσο UI** (Ελληνικά / English), εναλλαγή από το μενού, αποθηκεύεται.
-- **Λειτουργία παρουσίασης** (F5), απόκρυψη πάνελ (F6/F7), αναζήτηση σελίδας (Ctrl+F).
-- **Αναφορά εργαστηρίου PDF** από κάθε σελίδα (Ctrl+P).
-- Σελίδες που αποτυγχάνουν δείχνουν σελίδα σφάλματος αντί να κλείνει η εφαρμογή.
-- Σταθερό DPI γραφημάτων, ανεξάρτητα από το matplotlibrc του συστήματος.
-- Αφαιρέθηκε η παλιά v1 και τα `__pycache__`· προστέθηκε `.gitignore`, CI (3.10–3.13) και Pages.
-
-### Νέοι επιλυτές / New solvers (core/)
-- `mom.py`: Galerkin MoM με PWS βάσεις για παράλληλα σύρματα (δίπολα, Yagi, LPDA).
-- `fdtd.py`: 2D FDTD (TMz) με απορροφητικά όρια και 7 σενάρια.
-- `arrays.py`: Taylor n̄, Woodward–Lawson, κβάντιση φάσης, βλάβες, εμπέδηση σάρωσης, χώρος u–v.
-- `aperture.py`: ανοίγματα, χοάνες (D_E, D_H, D_p, βέλτιστη σχεδίαση), ανακλαστήρες.
-- `wire_antennas.py`: βρόχοι, LPDA (Carrel + ανάλυση με δίκτυο τροφοδοσίας).
-- `matching.py`: Smith chart, L-δίκτυο, stub, λ/4, εύρος ζώνης.
-- `touchstone.py`: Touchstone I/O, CSV διαγραμμάτων, προσαρμογή συντονιστή.
-- `problems.py`: γεννήτρια ασκήσεων με λύσεις, εξαγωγή PDF / Moodle XML / GIFT.
-- `formulas.py`: + αντίδραση διπόλου, μιγαδική Zin, αμοιβαία εμπέδηση, G₁/G₁₂, εύρος ζώνης patch.
-
-### Νέες σελίδες / New pages (18 → 37)
-MoM δίπολο · βρόχοι · Taylor/WL · u–v · κβάντιση & βλάβες · σύζευξη & Z σάρωσης · Smith & προσαρμογή ·
-Yagi (MoM) · LPDA · ανοίγματα · χοάνη · ανακλαστήρας · FDTD · μέτρηση vs θεωρία · εργαστήρια ·
-πρόβλεψη → αποκάλυψη · γεννήτρια ασκήσεων.
-
-### Έκδοση browser / Web edition
-`web/`: Pyodide + Plotly, ίδιος κώδικας core, δίγλωσση, ένα αρχείο HTML (δουλεύει και offline-από-αρχείο
-μετά την πρώτη φόρτωση των βιβλιοθηκών).
+- PyQt5 → PySide6, δίγλωσσο UI (EL/EN), 37 σελίδες, MoM PWS, 2D FDTD, Taylor/WL, Smith, Yagi, LPDA, χοάνη, ανακλαστήρας, εργαστήρια, γεννήτρια ασκήσεων, διορθώσεις Dolph (άρτιο N) & patch `G₁+G₁₂`.

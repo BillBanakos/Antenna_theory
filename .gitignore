@@ -5,8 +5,8 @@ __pycache__/
 build/
 dist/
 .venv/
+.build_venv/
 venv/
 .idea/
 .vscode/
 *.log
-web/_build/

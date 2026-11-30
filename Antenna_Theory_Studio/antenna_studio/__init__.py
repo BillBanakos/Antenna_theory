@@ -1,8 +1,9 @@
-"""Antenna Theory Studio — Ultimate Educational GUI.
+"""Antenna Theory Studio — Interactive Antenna Theory & EM Teaching Platform.
 
-Διαδραστική οπτικοποίηση όλης της θεωρίας του βοηθήματος
-"Θεωρία Κεραιών — Πλήρες Βοήθημα" (δομή Balanis, Κεφ. 1, 2, 4, 6, 14).
+Διαδραστικό στούντιο θεωρίας κεραιών (δομή Balanis, Κεφ. 1–16) με
+επιλυτές 3D MoM, FDTD PML/διηλεκτρικά, ζωντανά σκαριφήματα κεραιών,
+Dark/Light θέμα, CAD/NEC εξαγωγές και εργαστήρια.
 """
 
-__version__ = "3.0.0"
-__author__ = "Antenna Theory Studio"
+__version__ = "4.0.0"
+__author__ = "Vasileios Banakos"
