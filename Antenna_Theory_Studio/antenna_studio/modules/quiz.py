@@ -116,8 +116,6 @@ def q_dolph_tradeoff():
 
 def q_directivity_cosn():
     n = random.choice([2, 4, 6, 8])
-    th = np.linspace(1e-3, np.pi / 2, 1000)
-    U = np.cos(th) ** (2 * n)
     th_full = np.linspace(1e-3, np.pi, 2000)
     U_full = np.where(th_full <= np.pi / 2, np.cos(th_full) ** (2 * n), 0.0)
     D0 = F.directivity_numerical(U_full, th_full)

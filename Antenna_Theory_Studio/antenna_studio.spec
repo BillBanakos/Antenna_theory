@@ -77,7 +77,7 @@ splash = Splash(
     text_pos=None,
     minify_script=True,
     always_on_top=True,
-) if os.path.exists(SPLASH_PATH) else None
+) if os.path.exists(SPLASH_PATH) and sys.platform != 'darwin' else None  # not supported on macOS
 
 exe_args = [pyz, a.scripts, a.binaries, a.zipfiles, a.datas]
 if splash is not None:

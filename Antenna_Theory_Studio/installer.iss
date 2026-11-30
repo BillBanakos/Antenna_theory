@@ -3,7 +3,7 @@
 ; Installs cleanly per-user (no Admin rights needed), Start Menu + optional Desktop shortcut.
 
 #define MyAppName "Antenna Theory Studio"
-#define MyAppVersion "4.0.0"
+#define MyAppVersion "4.0.1"
 #define MyAppPublisher "Vasileios Banakos"
 #define MyAppURL "https://github.com/BillBanakos/Antenna_theory"
 #define MyAppExeName "AntennaTheoryStudio.exe"
@@ -24,7 +24,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=dist
 OutputBaseFilename=AntennaTheoryStudio_Setup
 SetupIconFile=antenna_studio\assets\app_icon.ico
-LicenseFile=..\LICENSE
+LicenseFile=LICENSE
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
 SolidCompression=yes

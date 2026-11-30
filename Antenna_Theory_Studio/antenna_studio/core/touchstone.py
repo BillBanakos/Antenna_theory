@@ -136,7 +136,10 @@ def time_domain_gate(freq, s11, t_start_ns, t_end_ns, pad=4):
     t_ns = np.fft.fftfreq(nfft, d=df) * 1e9
     td = np.fft.ifft(s, n=nfft)
     # Ομαλή πύλη (raised-cosine άκρα)
-    gate = ((t_ns >= t_start_ns) & (t_ns <= t_end_ns)).astype(float)
+    width = max(t_end_ns - t_start_ns, 1e-12)
+    edge = 0.15 * width                                   # 15% ομαλά άκρα
+    x = np.clip(np.minimum(t_ns - t_start_ns, t_end_ns - t_ns) / edge, 0.0, 1.0)
+    gate = 0.5 - 0.5 * np.cos(np.pi * x)                  # raised cosine (0 εκτός πύλης)
     s_gated = np.fft.fft(td * gate)[:n]
     return s_gated
 

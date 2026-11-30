@@ -284,3 +284,26 @@ def test_patch_losses_helix_babinet_smart_mimo(tmp_path):
     assert len(t_ns) == len(td_db)
     s21 = (10 ** (6.0 / 10.0)) * (F.C0 / f) / (4 * np.pi * 1.5)
     assert TS.two_antenna_gain_db(f, s21, 1.5)[0] == pytest.approx(6.0, abs=0.05)
+
+
+# ----------------------------- v4.0.1 regressions ----------------------------
+def test_mimo_capacity_is_ergodic():
+    """Monte-Carlo ergodic capacity (i.i.d. Rayleigh) — reference values."""
+    assert AR.mimo_capacity_bps_hz(1, 1, 20) == pytest.approx(5.9, abs=0.15)
+    assert AR.mimo_capacity_bps_hz(4, 4, 20) == pytest.approx(22.2, abs=0.4)
+    # extra receive antennas add capacity (was ignored before v4.0.1)
+    assert AR.mimo_capacity_bps_hz(2, 4, 10) > AR.mimo_capacity_bps_hz(2, 2, 10) + 1.0
+    # deterministic (fixed seed)
+    assert AR.mimo_capacity_bps_hz(4, 4, 15, 0.5) == AR.mimo_capacity_bps_hz(4, 4, 15, 0.5)
+
+
+def test_time_gate_is_smooth_and_passes_inside():
+    f = np.linspace(2e9, 3e9, 401)
+    s = 0.3 * np.exp(-1j * 2 * np.pi * f * 2e-9)            # single echo at 2 ns
+    g = TS.time_domain_gate(f, s, 0.5, 4.0)
+    # echo well inside the gate survives (away from the band edges)
+    mid = slice(100, 300)
+    assert np.allclose(np.abs(g[mid]), 0.3, rtol=0.08)   # band-limited: few % ripple
+    # gating out the echo removes it
+    g2 = TS.time_domain_gate(f, s, 5.0, 10.0)
+    assert np.abs(g2[mid]).max() < 0.03

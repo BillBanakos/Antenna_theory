@@ -309,11 +309,25 @@ def mimo_diversity_gain(ecc):
     return 10.0 * np.sqrt(np.maximum(1.0 - np.asarray(ecc), 0.0))
 
 
-def mimo_capacity_bps_hz(Nt, Nr, snr_db, rho=0.0):
-    """Εργοδική χωρητικότητα MIMO (bits/s/Hz) με εκθετική συσχέτιση ρ μεταξύ στοιχείων."""
-    snr = 10 ** (snr_db / 10.0)
-    idx = np.arange(min(Nt, Nr))
-    Rcorr = rho ** np.abs(idx[:, None] - idx[None, :])
-    eigs = np.linalg.eigvalsh(Rcorr)
-    return float(np.sum(np.log2(1.0 + (snr / Nt) * np.maximum(eigs, 0.0))))
+def mimo_capacity_bps_hz(Nt, Nr, snr_db, rho=0.0, trials=2000, seed=0):
+    """Εργοδική χωρητικότητα MIMO (bits/s/Hz): E[log2 det(I + SNR/Nt · H Hᴴ)].
 
+    Κανάλι Rayleigh με συσχέτιση Kronecker R = ρ^|i−j| σε πομπό ΚΑΙ δέκτη
+    (H = Rr^½ · Hw · Rt^½). Monte Carlo με σταθερό seed ⇒ ίδιο αποτέλεσμα κάθε φορά.
+    Αναφορές: 1×1 @20 dB ≈ 5.9, 4×4 @20 dB ≈ 22.2 b/s/Hz (i.i.d.).
+    """
+    snr = 10 ** (snr_db / 10.0)
+    rng = np.random.default_rng(seed)
+
+    def corr_sqrt(n):
+        R = rho ** np.abs(np.subtract.outer(np.arange(n), np.arange(n)))
+        w, V = np.linalg.eigh(R)
+        return V @ np.diag(np.sqrt(np.maximum(w, 0.0))) @ V.conj().T
+
+    Rt, Rr = corr_sqrt(int(Nt)), corr_sqrt(int(Nr))
+    shape = (int(trials), int(Nr), int(Nt))
+    Hw = (rng.standard_normal(shape) + 1j * rng.standard_normal(shape)) / np.sqrt(2.0)
+    H = Rr @ Hw @ Rt
+    M = np.eye(int(Nr)) + (snr / Nt) * (H @ np.conj(np.swapaxes(H, 1, 2)))
+    _, logdet = np.linalg.slogdet(M)
+    return float(np.mean(logdet) / np.log(2.0))

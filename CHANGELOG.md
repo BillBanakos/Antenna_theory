@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.0.1 — 2026-11-30
+
+### Fixes
+- **Package build**: `pyproject.toml` referenced `../LICENSE`, which setuptools refuses
+  (files outside the project folder), so `pip install -e .`, the CI tests, the release
+  workflow and `build_exe.ps1 -Isolated` all failed. The license now ships inside
+  `Antenna_Theory_Studio/LICENSE`, and the installer uses it too.
+- **macOS release build**: PyInstaller does not support splash screens on macOS and aborted
+  the build. Both specs now skip the splash on macOS.
+- **MIMO capacity** (`arrays.mimo_capacity_bps_hz`): it now computes the true ergodic
+  capacity (Kronecker-correlated Rayleigh, Monte Carlo with a fixed seed). The previous
+  formula underestimated 4×4 at 20 dB by 15% (18.8 vs 22.2 b/s/Hz) and ignored extra receive
+  antennas (2×4 at 10 dB: 5.2 vs 8.0 b/s/Hz).
+- **Time-domain gating** (`touchstone.time_domain_gate`): it now uses the raised-cosine
+  edges its docstring describes instead of a rectangular gate (less ringing).
+- Removed unused variables and placeholder-less f-strings (pyflakes clean).
+
+### Documentation
+- README files rewritten fully in English and updated for v4 (40 pages, current shortcuts,
+  Windows build instructions). The web edition is discontinued.
+
 ## 4.0.0 — 2026-11-29
 
 ### Νέες δυνατότητες UI & Απόδοση / UI & Performance

@@ -100,7 +100,7 @@ class Chapter2Directivity(ModulePage):
         names = [r[0] for r in rows]
         vals = [10 * np.log10(max(r[1], 1e-6)) for r in rows]
         colors = [theme.ACCENT] + [theme.ACCENT2, theme.ACCENT4, theme.ACCENT3, theme.DANGER][:len(rows) - 1]
-        bars = axb.barh(range(len(names)), vals, color=colors)
+        axb.barh(range(len(names)), vals, color=colors)
         axb.set_yticks(range(len(names)))
         axb.set_yticklabels(names, fontsize=9)
         axb.invert_yaxis()

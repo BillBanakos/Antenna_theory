@@ -5,5 +5,5 @@
 Dark/Light θέμα, CAD/NEC εξαγωγές και εργαστήρια.
 """
 
-__version__ = "4.0.0"
+__version__ = "4.0.1"
 __author__ = "Vasileios Banakos"

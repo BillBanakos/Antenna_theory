@@ -99,7 +99,7 @@ class Chapter2PLF(ModulePage):
         self.canvas.refresh()
 
         if val < 1e-9:
-            txt = f"PLF = 0.00  →  −∞ dB"
+            txt = "PLF = 0.00  →  −∞ dB"
             color = theme.DANGER
         else:
             txt = f"PLF = {val:.3f}  →  {10*np.log10(val):.2f} dB"

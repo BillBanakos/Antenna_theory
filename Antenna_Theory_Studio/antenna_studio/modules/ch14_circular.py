@@ -95,7 +95,7 @@ class Chapter14Circular(ModulePage):
         from scipy.special import jv
         Ez = jv(m, chi * R) * np.cos(m * P)
         Ez = Ez / np.max(np.abs(Ez))
-        pc = ax.pcolormesh(P, R, Ez, cmap="RdBu_r", shading="auto", vmin=-1, vmax=1)
+        ax.pcolormesh(P, R, Ez, cmap="RdBu_r", shading="auto", vmin=-1, vmax=1)
         ax.set_title(f"Ez ρυθμού {mode} (κάτοψη)", color=theme.TEXT, fontsize=10)
         ax.set_yticklabels([])
         ax.tick_params(colors=theme.TEXT_DIM)

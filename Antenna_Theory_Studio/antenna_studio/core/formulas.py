@@ -109,7 +109,6 @@ def hpbw_from_pattern(theta, U):
     U = normalize(U)
     half = 0.5
     imax = int(np.argmax(U))
-    th_max = theta[imax]
     # ψάξε εκατέρωθεν του μεγίστου για διέλευση 0.5
     def cross(side):
         idx = range(imax, len(theta)) if side > 0 else range(imax, -1, -1)
@@ -639,7 +638,6 @@ def patch_losses_and_bw(fr, eps_r, h, tan_d=0.002, sigma=5.8e7, Z0=50.0, R_feed=
     """
     d = patch_design(fr, eps_r, h)
     W, L, ere = d["W"], d["L"], d["eps_reff"]
-    lam = C0 / fr
     # Συντελεστής Q ακτινοβολίας (μοντέλο κοιλότητας / γραμμής μεταφοράς)
     # Q_r = c √εreff / (4 f h) · (G1_ref / (G1 + G12)) προσεγγιστικά από Balanis §14.2
     Zr = 1.0 / (2.0 * (d["G1"] + d["G12"]))

@@ -1027,7 +1027,7 @@ class ModulePage(QWidget):
         toggle.setObjectName("secondary")
         toggle.setCheckable(True)
         toggle.setChecked(False)
-        toggle.setStyleSheet(f"text-align:left; padding:5px 8px; font-size:12px;")
+        toggle.setStyleSheet("text-align:left; padding:5px 8px; font-size:12px;")
         lbl = theme.body(html, color=theme.TEXT_DIM, size=11.5)
         lbl.setVisible(False)
 
