@@ -20,6 +20,9 @@ Get the latest release from the
 - `AntennaTheoryStudio.exe` is a portable single file. Nothing is installed, but it starts
   more slowly because it unpacks itself on every launch.
 
+The executables are not code-signed, so Windows SmartScreen may show
+**"Windows protected your PC"** the first time. Click **More info → Run anyway**.
+
 ## Run from source
 
 Requires Python 3.9 or newer.
@@ -72,21 +75,23 @@ python Antenna_Theory_Studio/run.py
 
 ## Verification
 
-Every formula and solver is checked with **pytest** against reference values from Balanis,
-Pozar and NEC. A headless test also opens every page in both languages and both themes.
-Some examples:
+This is a teaching tool, not a replacement for a commercial EM solver. The solvers and the
+key formulas are checked with **pytest** against worked examples from Balanis and Pozar and
+against reference NEC values. A headless test also opens every page in both languages and
+both themes. What the tests check:
 
-- λ/2 dipole: Z = 73.1 + j42.5 Ω (induced EMF); MoM with a = 0.001λ converges to
-  ≈ 85 + j45 Ω and resonates at 0.476λ (≈ 72 Ω), with radiated/input power = 1.000.
-- 3D MoM: a monopole over PEC gives exactly ½ the dipole impedance and +3 dB directivity.
+- λ/2 dipole: induced-EMF R = 73.1 Ω. MoM (a = 0.001λ) gives ≈ 85 + j45 Ω (NEC: 83–86 Ω),
+  resonates between 0.46λ and 0.49λ with R ≈ 72 Ω, and radiated/input power = 1.00 ± 0.01.
+- 3D MoM: a λ/4 monopole over PEC gives ½ the dipole impedance and +3 dB directivity.
 - Dolph–Chebyshev, N = 10 at −26 dB: x₀ = 1.0851. Taylor weights match
   `scipy.signal.windows.taylor`.
-- Patch at 10 GHz on εr = 2.2: R_in = 228 Ω (with G₁₂). Optimum pyramidal horn
-  (Balanis Ex. 13.6): χ = 11.12, a₁ = 6.00λ, b₁ = 4.72λ.
-- Multisection transformers reproduce Pozar Ex. 5.6 and 5.7; single and double stubs
-  match exactly.
-- The FDTD Berenger PML reflects ≈ −79 dB at normal incidence and ≈ −83 dB at 45°.
-- Ergodic MIMO capacity (i.i.d. Rayleigh): 1×1 ≈ 5.9 and 4×4 ≈ 22.2 b/s/Hz at 20 dB.
+- Patch at 10 GHz on εr = 2.2 (Balanis Ex. 14.3/14.4): R_in ≈ 228 Ω. Optimum pyramidal
+  horn (Balanis Ex. 13.6): χ = 11.12, a₁ = 6.00λ, b₁ = 4.72λ, D = 22.6 dBi.
+- Matching: L-network and single stub reproduce Pozar Ex. 5.1 and 5.2; double-stub
+  solutions give |Γ| < 10⁻⁹; binomial and Chebyshev multisection transformers are checked.
+- FDTD: every preset stays stable, and the PML absorbs an outgoing pulse to < 5 % of its
+  peak.
+- Ergodic MIMO capacity (i.i.d. Rayleigh, 20 dB): 1×1 ≈ 5.9 and 4×4 ≈ 22.2 b/s/Hz.
 
 CI runs the tests on Python 3.10–3.13.
 
