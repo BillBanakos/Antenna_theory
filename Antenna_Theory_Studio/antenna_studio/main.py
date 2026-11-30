@@ -632,7 +632,7 @@ def main():
     if os.path.exists(icon_path):
         app.setWindowIcon(QIcon(icon_path))
     settings = QSettings("AntennaTheoryStudio", "ATS")
-    i18n.set_language(settings.value("lang", "el"))
+    i18n.set_language(settings.value("lang", "en"))
     theme.set_theme(settings.value("theme", "dark"))
     i18n.install_hooks()
     app.setPalette(theme.get_palette())

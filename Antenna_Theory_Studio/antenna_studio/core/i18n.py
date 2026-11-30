@@ -16,7 +16,7 @@ from functools import lru_cache
 
 from .i18n_en import EN
 
-LANG = "el"            # "el" | "en"
+LANG = "en"            # "el" | "en"
 FONT_SCALE = 1.0       # 1.0 κανονικό, ~1.45 παρουσίαση
 
 _GREEK = "Ά-ώΑ-Ωα-ωϊϋΐΰ"

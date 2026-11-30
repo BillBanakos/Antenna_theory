@@ -3,6 +3,8 @@
 ## 4.0.1 — 2026-11-30
 
 ### Fixes
+- **Default language**: the app now starts in English; Greek is still available from the
+  **Language** menu.
 - **Package build**: `pyproject.toml` referenced `../LICENSE`, which setuptools refuses
   (files outside the project folder), so `pip install -e .`, the CI tests, the release
   workflow and `build_exe.ps1 -Isolated` all failed. The license now ships inside
